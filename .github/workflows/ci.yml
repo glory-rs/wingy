@@ -100,7 +100,7 @@ jobs:
           xvfb-run -a cargo test --locked -p wingy-dpi -p wingy-core -p wingy-common -p wingy-wayland -p wingy --lib
   apple:
     name: validate-apple
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       CARGO_INCREMENTAL: '0'
@@ -112,12 +112,12 @@ jobs:
           ref: ${{ inputs.release_ref || github.sha }}
       - name: Install compiler and UIKit target
         run: |
-          rustup toolchain install 1.98.0 --profile minimal --target aarch64-apple-ios-sim
+          rustup toolchain install 1.98.0 --profile minimal --target aarch64-apple-darwin --target aarch64-apple-ios-sim
           rustup default 1.98.0
       - name: Check AppKit and UIKit backends
         run: |
           python scripts/library_lockfiles.py
-          cargo check --locked -p wingy-appkit -p wingy --all-targets
+          cargo check --locked -p wingy-appkit -p wingy --target aarch64-apple-darwin --all-targets
           cargo check --locked -p wingy-uikit -p wingy --target aarch64-apple-ios-sim --lib
   android:
     name: validate-android
