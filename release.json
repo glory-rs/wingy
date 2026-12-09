@@ -34,5 +34,8 @@
     "checks / validate-apple",
     "checks / validate-android",
     "checks / validate-web-redox"
-  ]
+  ],
+  "reused_package_commits": {
+    "wingy-dpi": "e3570d50929af1a087e77146aa213fdfcbd9d5de"
+  }
 }
