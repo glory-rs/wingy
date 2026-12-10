@@ -41,7 +41,10 @@ pub fn on_page_transition(
     let show_listener =
         event_handle::EventListenerHandle::new(window.clone(), "pageshow", show_closure);
     let hide_listener = event_handle::EventListenerHandle::new(window, "pagehide", hide_closure);
-    PageTransitionEventHandle { _show_listener: show_listener, _hide_listener: hide_listener }
+    PageTransitionEventHandle {
+        _show_listener: show_listener,
+        _hide_listener: hide_listener,
+    }
 }
 
 pub fn scale_factor(window: &web_sys::Window) -> f64 {
@@ -152,7 +155,11 @@ pub fn style_size_property(style: &Style, property: &str) -> f64 {
 }
 
 pub fn is_dark_mode(window: &web_sys::Window) -> Option<bool> {
-    window.match_media("(prefers-color-scheme: dark)").ok().flatten().map(|media| media.matches())
+    window
+        .match_media("(prefers-color-scheme: dark)")
+        .ok()
+        .flatten()
+        .map(|media| media.matches())
 }
 
 pub fn is_visible(document: &Document) -> bool {
@@ -235,7 +242,10 @@ fn user_agent(navigator: &Navigator) -> UserAgentData {
             .then(|| data.platform() == "Linux")
             .unwrap_or(false);
 
-        UserAgentData { engine, chrome_linux }
+        UserAgentData {
+            engine,
+            chrome_linux,
+        }
     } else {
         let engine = 'engine: {
             let Ok(data) = navigator.user_agent() else {
@@ -253,6 +263,9 @@ fn user_agent(navigator: &Navigator) -> UserAgentData {
             }
         };
 
-        UserAgentData { engine, chrome_linux: false }
+        UserAgentData {
+            engine,
+            chrome_linux: false,
+        }
     }
 }

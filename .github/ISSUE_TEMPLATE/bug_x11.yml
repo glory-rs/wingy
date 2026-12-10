@@ -18,7 +18,7 @@ body:
   - type: textarea
     id: os-info
     attributes:
-      label: OS and window mananger
+      label: OS and window manager
       description: Which operating system and window manager are you using?
     validations:
       required: true

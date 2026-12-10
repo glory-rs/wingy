@@ -83,7 +83,10 @@ impl TextInputModel {
             return Err(());
         }
         let selected = range_at(&state.text, state.selection).ok_or(())?;
-        let compose = state.compose.map(|r| range_at(&state.text, r).ok_or(())).transpose()?;
+        let compose = state
+            .compose
+            .map(|r| range_at(&state.text, r).ok_or(()))
+            .transpose()?;
         if state == self.native {
             return Ok(Vec::new());
         }
@@ -159,7 +162,10 @@ impl TextInputModel {
             {
                 return Err(());
             }
-            edits.push(Edit::Delete { before: low - common_start, after: old_end - high });
+            edits.push(Edit::Delete {
+                before: low - common_start,
+                after: old_end - high,
+            });
             if low != high {
                 edits.push(Edit::Commit(String::new()));
             }
@@ -175,7 +181,11 @@ impl TextInputModel {
 mod tests {
     use super::*;
     fn state(text: &str, cursor: usize, compose: Option<(usize, usize)>) -> NativeState {
-        NativeState { text: text.into(), selection: (cursor, cursor), compose }
+        NativeState {
+            text: text.into(),
+            selection: (cursor, cursor),
+            compose,
+        }
     }
     #[test]
     fn unicode_replacement_preedit_cancel_and_commit_restore_both_stores() {
@@ -191,7 +201,10 @@ mod tests {
         assert!(model.set_context("A中😀Z", 1, 8).is_some());
         assert_eq!(model.native().text, "A中😀Z");
         model.receive(state("AnihaoZ", 6, Some((1, 6)))).unwrap();
-        assert_eq!(model.receive(state("A你好Z", 3, None)).unwrap(), [Edit::Commit("你好".into())]);
+        assert_eq!(
+            model.receive(state("A你好Z", 3, None)).unwrap(),
+            [Edit::Commit("你好".into())]
+        );
         assert!(!model.composing());
     }
     #[test]
@@ -199,16 +212,25 @@ mod tests {
         let mut model = TextInputModel::default();
         model.set_context("0", 1, 1);
         let next = state("0你好", 3, None);
-        assert_eq!(model.receive(next.clone()).unwrap(), [Edit::Commit("你好".into())]);
+        assert_eq!(
+            model.receive(next.clone()).unwrap(),
+            [Edit::Commit("你好".into())]
+        );
         assert!(model.receive(next).unwrap().is_empty());
         assert_eq!(
             model.receive(state("0你", 2, None)).unwrap(),
-            [Edit::Delete { before: 3, after: 0 }]
+            [Edit::Delete {
+                before: 3,
+                after: 0
+            }]
         );
         model.set_context("A😀Z", 1, 1);
         assert_eq!(
             model.receive(state("AZ", 1, None)).unwrap(),
-            [Edit::Delete { before: 0, after: 4 }]
+            [Edit::Delete {
+                before: 0,
+                after: 4
+            }]
         );
     }
     #[test]

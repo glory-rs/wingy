@@ -27,15 +27,19 @@ impl SafeAreaHandle {
             // this can't fail: we aren't using a pseudo-element
             .expect("invalid pseudo-element");
 
-        SafeAreaHandle { style: Style { read, write } }
+        SafeAreaHandle {
+            style: Style { read, write },
+        }
     }
 
     pub fn get(&self) -> (LogicalPosition<f64>, LogicalSize<f64>) {
         let value = self.style.get("--__wingy_safe_area");
 
-        let mut values = value
-            .split(' ')
-            .map(|value| value.strip_suffix("px").expect("unexpected unit other then `px` found"));
+        let mut values = value.split(' ').map(|value| {
+            value
+                .strip_suffix("px")
+                .expect("unexpected unit other then `px` found")
+        });
         let top: f64 = values.next().unwrap().parse().unwrap();
         let right: f64 = values.next().unwrap().parse().unwrap();
         let bottom: f64 = values.next().unwrap().parse().unwrap();
@@ -45,7 +49,10 @@ impl SafeAreaHandle {
         let width = super::style_size_property(&self.style, "width") - left - right;
         let height = super::style_size_property(&self.style, "height") - top - bottom;
 
-        (LogicalPosition::new(left, top), LogicalSize::new(width, height))
+        (
+            LogicalPosition::new(left, top),
+            LogicalSize::new(width, height),
+        )
     }
 }
 

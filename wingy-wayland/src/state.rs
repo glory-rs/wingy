@@ -167,7 +167,7 @@ impl WingyState {
             Err(e) => {
                 tracing::warn!("Subcompositor protocol not available, ignoring CSD: {e:?}");
                 None
-            },
+            }
         };
 
         let output_state = OutputState::new(globals, queue_handle);
@@ -195,7 +195,7 @@ impl WingyState {
                      {e:?}"
                 );
                 None
-            },
+            }
         };
 
         let primary_selection_manager_state =
@@ -261,7 +261,13 @@ impl WingyState {
             .window_requests
             .get_mut()
             .iter()
-            .filter_map(|p| if p.1.closed.load(Ordering::Relaxed) { Some(*p.0) } else { None })
+            .filter_map(|p| {
+                if p.1.closed.load(Ordering::Relaxed) {
+                    Some(*p.0)
+                } else {
+                    None
+                }
+            })
             .collect::<Vec<_>>()
         {
             let mut out = Vec::new();
@@ -277,7 +283,14 @@ impl WingyState {
     /// Drop the window from the window requests and the window list
     /// If no user application holds a pointer to the window the window will be closed
     pub(crate) fn remove_window(&mut self, w: &WindowId) {
-        let parent = self.windows.get_mut().get_mut(w).unwrap().lock().unwrap().parent();
+        let parent = self
+            .windows
+            .get_mut()
+            .get_mut(w)
+            .unwrap()
+            .lock()
+            .unwrap()
+            .parent();
 
         if let Some(p) = parent.and_then(|p| self.windows.get_mut().get_mut(&p)) {
             p.lock().unwrap().remove_child(w)
@@ -291,7 +304,8 @@ impl WingyState {
         // initial configure after this iteration has taken pending updates.
         // Remove updates for the destroyed window so the next iteration
         // cannot process them against the state we just removed.
-        self.window_compositor_updates.retain(|update| update.window_id != *w);
+        self.window_compositor_updates
+            .retain(|update| update.window_id != *w);
     }
 
     /// Recursive closing all windows from the child to the parent
@@ -351,7 +365,8 @@ impl WingyState {
             {
                 pos
             } else {
-                self.window_compositor_updates.push(WindowCompositorUpdate::new(window_id));
+                self.window_compositor_updates
+                    .push(WindowCompositorUpdate::new(window_id));
                 self.window_compositor_updates.len() - 1
             };
 
@@ -372,7 +387,9 @@ impl WingyState {
     }
 
     pub fn queue_close(updates: &mut Vec<WindowCompositorUpdate>, window_id: WindowId) {
-        let pos = if let Some(pos) = updates.iter().position(|update| update.window_id == window_id)
+        let pos = if let Some(pos) = updates
+            .iter()
+            .position(|update| update.window_id == window_id)
         {
             pos
         } else {
@@ -389,12 +406,15 @@ impl WingyState {
             tracing::debug!("got configure for dead window {window_id:?}, ignoring it");
             return;
         };
-        let index = if let Some(index) =
-            self.window_compositor_updates.iter().position(|update| update.window_id == window_id)
+        let index = if let Some(index) = self
+            .window_compositor_updates
+            .iter()
+            .position(|update| update.window_id == window_id)
         {
             index
         } else {
-            self.window_compositor_updates.push(WindowCompositorUpdate::new(window_id));
+            self.window_compositor_updates
+                .push(WindowCompositorUpdate::new(window_id));
             self.window_compositor_updates.len() - 1
         };
 
@@ -461,12 +481,15 @@ impl PopupHandler for WingyState {
             return;
         };
 
-        let index = if let Some(index) =
-            self.window_compositor_updates.iter().position(|update| update.window_id == window_id)
+        let index = if let Some(index) = self
+            .window_compositor_updates
+            .iter()
+            .position(|update| update.window_id == window_id)
         {
             index
         } else {
-            self.window_compositor_updates.push(WindowCompositorUpdate::new(window_id));
+            self.window_compositor_updates
+                .push(WindowCompositorUpdate::new(window_id));
             self.window_compositor_updates.len() - 1
         };
 
@@ -505,7 +528,10 @@ impl OutputHandler for WingyState {
     }
 
     fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
-        self.monitors.lock().unwrap().push(MonitorHandle::new(output));
+        self.monitors
+            .lock()
+            .unwrap()
+            .push(MonitorHandle::new(output));
     }
 
     fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, updated: WlOutput) {
@@ -615,7 +641,12 @@ pub struct WindowCompositorUpdate {
 
 impl WindowCompositorUpdate {
     fn new(window_id: WindowId) -> Self {
-        Self { window_id, resized: false, scale_changed: false, close_window: false }
+        Self {
+            window_id,
+            resized: false,
+            scale_changed: false,
+            close_window: false,
+        }
     }
 }
 

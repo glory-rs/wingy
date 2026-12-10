@@ -24,11 +24,18 @@ impl WindowState {
         // The popup was constrained to a different size by the compositor
         let constrained = self.size.width != configure.width as u32
             || self.size.height != configure.height as u32;
-        let new_size =
-            LogicalSize { width: configure.width as u32, height: configure.height as u32 };
+        let new_size = LogicalSize {
+            width: configure.width as u32,
+            height: configure.height as u32,
+        };
 
         // NOTE: Set the configure before doing a resize, since we query it during it.
-        if let WindowType::Popup { last_configure, parent_origin, .. } = &mut self.window {
+        if let WindowType::Popup {
+            last_configure,
+            parent_origin,
+            ..
+        } = &mut self.window
+        {
             let kind = configure.kind.clone();
             // Consider the frame
             configure.position.0 += parent_origin.x;
@@ -96,11 +103,11 @@ impl WindowState {
                     // Hide the frame if we were asked to not decorate.
                     frame.set_hidden(!self.decorate);
                     self.frame = Some(frame);
-                },
+                }
                 Err(err) => {
                     warn!("Failed to create client side decorations frame: {err}");
                     self.csd_fails = true;
-                },
+                }
             }
         } else if configure.decoration_mode == DecorationMode::Server {
             // Drop the frame for server side decorations to save resources.
@@ -119,7 +126,7 @@ impl WindowState {
                     let width = width.map(|w| w.get()).unwrap_or(1);
                     let height = height.map(|h| h.get()).unwrap_or(1);
                     ((width, height).into(), false)
-                },
+                }
                 (..) if stateless => (self.stateless_size, true),
                 _ => (self.size, true),
             }
@@ -134,8 +141,10 @@ impl WindowState {
         // Apply configure bounds only when compositor let the user decide what size to pick.
         if constrain {
             let bounds = self.surface_size_bounds(configure);
-            new_size.width =
-                bounds.0.map(|bound_w| new_size.width.min(bound_w.get())).unwrap_or(new_size.width);
+            new_size.width = bounds
+                .0
+                .map(|bound_w| new_size.width.min(bound_w.get()))
+                .unwrap_or(new_size.width);
             new_size.height = bounds
                 .1
                 .map(|bound_h| new_size.height.min(bound_h.get()))
@@ -202,7 +211,7 @@ impl WindowState {
                      because popups are configured through `configure_popup`"
                 );
                 return false;
-            },
+            }
         };
 
         let old_state = last_configure.as_ref().map(|configure| configure.state);

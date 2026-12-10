@@ -71,7 +71,10 @@ fn main() -> Result<(), impl std::error::Error> {
             if self.main_window.is_none() {
                 self.main_window = Some(window.id());
             }
-            self.windows.insert(window.id(), WindowData::new(&self.context, window, 0xffbbbbbb));
+            self.windows.insert(
+                window.id(),
+                WindowData::new(&self.context, window, 0xffbbbbbb),
+            );
         }
 
         fn window_event(
@@ -89,7 +92,7 @@ fn main() -> Result<(), impl std::error::Error> {
                     if self.windows.is_empty() {
                         event_loop.exit();
                     }
-                },
+                }
                 WindowEvent::Destroyed => {
                     // When a window gets destroyed remove it as well
                     // otherwise child windows/ popups cannot be destroyed
@@ -98,7 +101,7 @@ fn main() -> Result<(), impl std::error::Error> {
                     if self.windows.is_empty() {
                         event_loop.exit();
                     }
-                },
+                }
                 WindowEvent::PointerEntered { .. } => {
                     // On x11, println when the cursor entered in a window even if the child window
                     // is created by some key inputs.
@@ -106,14 +109,14 @@ fn main() -> Result<(), impl std::error::Error> {
                     // parent window, so we also can see this log when we move
                     // the cursor around (200, 200) in parent window.
                     info!("cursor entered in the window {window_id:?}");
-                },
+                }
                 WindowEvent::PointerMoved { position, .. } => {
                     let tracked = self.popups.last().copied().or(self.main_window);
                     self.position = (tracked == Some(window_id)).then(|| {
                         info!("Physical position: {position:?}");
                         position
                     });
-                },
+                }
                 WindowEvent::KeyboardInput {
                     event:
                         KeyEvent {
@@ -150,7 +153,7 @@ fn main() -> Result<(), impl std::error::Error> {
                                 child_id,
                                 WindowData::new(&self.context, child_window, child_color),
                             );
-                        },
+                        }
                         KeyCode::KeyD => {
                             // Delete
                             if let Some(l) = self.popups.pop() {
@@ -162,14 +165,14 @@ fn main() -> Result<(), impl std::error::Error> {
                             // if let Some(l) = self.popups.first() {
                             //     self.windows.remove(&l);
                             // }
-                        },
+                        }
                         KeyCode::ArrowLeft => self.move_window((-10, 0), window_id),
                         KeyCode::ArrowUp => self.move_window((0, -10), window_id),
                         KeyCode::ArrowRight => self.move_window((10, 0), window_id),
                         KeyCode::ArrowDown => self.move_window((0, 10), window_id),
                         _ => (),
                     }
-                },
+                }
                 WindowEvent::RedrawRequested => {
                     if let Some(window) = self.windows.get_mut(&window_id) {
                         if window_id == self.parent_window_id.unwrap() {
@@ -178,7 +181,7 @@ fn main() -> Result<(), impl std::error::Error> {
                             fill::fill_with_color(&mut window.surface, window.color);
                         }
                     }
-                },
+                }
                 _ => (),
             }
         }
@@ -208,7 +211,10 @@ fn main() -> Result<(), impl std::error::Error> {
                 WindowAnchor::TopLeft,
                 (
                     Position::Physical(position.unwrap_or_default().cast()),
-                    Size::Logical(LogicalSize { width: 1., height: 1. }),
+                    Size::Logical(LogicalSize {
+                        width: 1.,
+                        height: 1.,
+                    }),
                 ),
                 Position::Logical(LogicalPosition { x: 0., y: 0. }),
                 WindowGravity::BottomRight,

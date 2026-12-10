@@ -123,27 +123,127 @@ impl MimeType {
         // RTF
         (APPLICATION_RTF, TypeHint::Rtf),
         // Audio
-        (AUDIO_AAC, TypeHint::Audio { extension_hint: Some("aac") }),
-        (AUDIO_AIFF, TypeHint::Audio { extension_hint: Some("aif") }),
-        (AUDIO_FLAC, TypeHint::Audio { extension_hint: Some("flac") }),
-        (AUDIO_VND_WAV, TypeHint::Audio { extension_hint: Some("wav") }),
-        (AUDIO_VND_WAVE, TypeHint::Audio { extension_hint: Some("wav") }),
-        (AUDIO_WAV, TypeHint::Audio { extension_hint: Some("wav") }),
-        (AUDIO_WAVE, TypeHint::Audio { extension_hint: Some("wav") }),
-        (AUDIO_X_WAV, TypeHint::Audio { extension_hint: Some("wav") }),
-        (AUDIO_OGG, TypeHint::Audio { extension_hint: Some("ogg") }),
-        (AUDIO_MPEG, TypeHint::Audio { extension_hint: Some("mp3") }),
+        (
+            AUDIO_AAC,
+            TypeHint::Audio {
+                extension_hint: Some("aac"),
+            },
+        ),
+        (
+            AUDIO_AIFF,
+            TypeHint::Audio {
+                extension_hint: Some("aif"),
+            },
+        ),
+        (
+            AUDIO_FLAC,
+            TypeHint::Audio {
+                extension_hint: Some("flac"),
+            },
+        ),
+        (
+            AUDIO_VND_WAV,
+            TypeHint::Audio {
+                extension_hint: Some("wav"),
+            },
+        ),
+        (
+            AUDIO_VND_WAVE,
+            TypeHint::Audio {
+                extension_hint: Some("wav"),
+            },
+        ),
+        (
+            AUDIO_WAV,
+            TypeHint::Audio {
+                extension_hint: Some("wav"),
+            },
+        ),
+        (
+            AUDIO_WAVE,
+            TypeHint::Audio {
+                extension_hint: Some("wav"),
+            },
+        ),
+        (
+            AUDIO_X_WAV,
+            TypeHint::Audio {
+                extension_hint: Some("wav"),
+            },
+        ),
+        (
+            AUDIO_OGG,
+            TypeHint::Audio {
+                extension_hint: Some("ogg"),
+            },
+        ),
+        (
+            AUDIO_MPEG,
+            TypeHint::Audio {
+                extension_hint: Some("mp3"),
+            },
+        ),
         // Image
-        (IMAGE_BMP, TypeHint::Image { extension_hint: Some("bmp") }),
-        (IMAGE_GIF, TypeHint::Image { extension_hint: Some("gif") }),
-        (IMAGE_JPEG, TypeHint::Image { extension_hint: Some("jpg") }),
-        (IMAGE_PJPEG, TypeHint::Image { extension_hint: Some("jpg") }),
-        (IMAGE_PNG, TypeHint::Image { extension_hint: Some("png") }),
-        (IMAGE_RAW, TypeHint::Image { extension_hint: Some("raw") }),
-        (IMAGE_SVG, TypeHint::Image { extension_hint: Some("svg") }),
-        (IMAGE_TIFF, TypeHint::Image { extension_hint: Some("tiff") }),
-        (IMAGE_WEBP, TypeHint::Image { extension_hint: Some("webp") }),
-        (IMAGE_X_ICON, TypeHint::Image { extension_hint: Some("ico") }),
+        (
+            IMAGE_BMP,
+            TypeHint::Image {
+                extension_hint: Some("bmp"),
+            },
+        ),
+        (
+            IMAGE_GIF,
+            TypeHint::Image {
+                extension_hint: Some("gif"),
+            },
+        ),
+        (
+            IMAGE_JPEG,
+            TypeHint::Image {
+                extension_hint: Some("jpg"),
+            },
+        ),
+        (
+            IMAGE_PJPEG,
+            TypeHint::Image {
+                extension_hint: Some("jpg"),
+            },
+        ),
+        (
+            IMAGE_PNG,
+            TypeHint::Image {
+                extension_hint: Some("png"),
+            },
+        ),
+        (
+            IMAGE_RAW,
+            TypeHint::Image {
+                extension_hint: Some("raw"),
+            },
+        ),
+        (
+            IMAGE_SVG,
+            TypeHint::Image {
+                extension_hint: Some("svg"),
+            },
+        ),
+        (
+            IMAGE_TIFF,
+            TypeHint::Image {
+                extension_hint: Some("tiff"),
+            },
+        ),
+        (
+            IMAGE_WEBP,
+            TypeHint::Image {
+                extension_hint: Some("webp"),
+            },
+        ),
+        (
+            IMAGE_X_ICON,
+            TypeHint::Image {
+                extension_hint: Some("ico"),
+            },
+        ),
     ];
 
     // Returns an iterator so that things like the multiple charsets for plaintext/HTML
@@ -179,9 +279,17 @@ impl MimeType {
             return Ok(Default::default());
         };
 
-        let charset = charset.split_once(',').map(|(first, _)| first).unwrap_or(charset).trim();
+        let charset = charset
+            .split_once(',')
+            .map(|(first, _)| first)
+            .unwrap_or(charset)
+            .trim();
 
-        if charset == "utf-8" { Ok(Charset::Utf8) } else { Err(UnexpectedCharsetError(charset)) }
+        if charset == "utf-8" {
+            Ok(Charset::Utf8)
+        } else {
+            Err(UnexpectedCharsetError(charset))
+        }
     }
 
     fn parse(mime: String) -> Self {
@@ -189,21 +297,35 @@ impl MimeType {
             .iter()
             .find_map(|(haystack, hint)| (*haystack == &*mime).then_some(*hint))
             .or_else(|| {
-                if mime.split(';').next().is_some_and(|essence| essence.trim() == TEXT_PLAIN) {
+                if mime
+                    .split(';')
+                    .next()
+                    .is_some_and(|essence| essence.trim() == TEXT_PLAIN)
+                {
                     Some(TypeHint::Plaintext)
-                } else if mime.split(';').next().is_some_and(|essence| essence.trim() == TEXT_HTML)
+                } else if mime
+                    .split(';')
+                    .next()
+                    .is_some_and(|essence| essence.trim() == TEXT_HTML)
                 {
                     Some(TypeHint::Html)
                 } else if mime.starts_with("image/") {
-                    Some(TypeHint::Image { extension_hint: None })
+                    Some(TypeHint::Image {
+                        extension_hint: None,
+                    })
                 } else if mime.starts_with("audio/") {
-                    Some(TypeHint::Audio { extension_hint: None })
+                    Some(TypeHint::Audio {
+                        extension_hint: None,
+                    })
                 } else {
                     None
                 }
             });
 
-        Self { mime: mime.into(), hint }
+        Self {
+            mime: mime.into(),
+            hint,
+        }
     }
 }
 
@@ -231,7 +353,10 @@ impl TryFrom<TypeHint> for MimeType {
             .find_map(|(mime, haystack)| (*haystack == hint).then_some(*mime))
             .ok_or(UnknownTypeHint(hint))?;
 
-        Ok(Self { mime: mime.to_owned().into(), hint: Some(hint) })
+        Ok(Self {
+            mime: mime.to_owned().into(),
+            hint: Some(hint),
+        })
     }
 }
 
@@ -268,7 +393,9 @@ impl MimeData {
             io::Error::new(arc.kind(), arc)
         }
 
-        self.result.as_deref().map_err(|e| arc_to_io_error(e.clone()))
+        self.result
+            .as_deref()
+            .map_err(|e| arc_to_io_error(e.clone()))
     }
 }
 
@@ -319,7 +446,7 @@ impl TypedData for MimeData {
                 } else {
                     Ok(text)
                 }
-            },
+            }
             Err(e) => Err(io::Error::other(e.to_string())),
         }
     }
@@ -335,7 +462,10 @@ pub struct DataOffer {
 impl DataOffer {
     fn new(mime_types: &[String], transfer_id: DataTransferId) -> Self {
         Self {
-            mime_types: mime_types.iter().map(|mime| MimeType::parse(mime.clone())).collect(),
+            mime_types: mime_types
+                .iter()
+                .map(|mime| MimeType::parse(mime.clone()))
+                .collect(),
             transfer_id,
         }
     }
@@ -354,9 +484,11 @@ impl DataOffer {
             None => {
                 let hint = type_.hint()?;
                 self.mime_types.iter().find(|mime_type| {
-                    mime_type.hint().is_some_and(|haystack| haystack.matches(&hint))
+                    mime_type
+                        .hint()
+                        .is_some_and(|haystack| haystack.matches(&hint))
                 })
-            },
+            }
         }
     }
 }
@@ -366,7 +498,11 @@ impl DataTransfer for DataOffer {
         &'this self,
         func: &'_ mut dyn FnMut(&'this dyn TransferType) -> std::ops::ControlFlow<()>,
     ) {
-        let _ = self.mime_types.iter().map(|mime| mime as &dyn TransferType).try_for_each(func);
+        let _ = self
+            .mime_types
+            .iter()
+            .map(|mime| mime as &dyn TransferType)
+            .try_for_each(func);
     }
 }
 
@@ -386,18 +522,24 @@ impl DataFetch {
         mime_type: MimeType,
         window_id: WindowId,
     ) -> Self {
-        Self { id, serial, window_id, mime_type: Some(mime_type), buffer: Vec::new() }
+        Self {
+            id,
+            serial,
+            window_id,
+            mime_type: Some(mime_type),
+            buffer: Vec::new(),
+        }
     }
 
     fn read(&mut self, file: &mut impl io::Read, state: &mut WingyState) -> PostAction {
         let result = match file.read_to_end(&mut self.buffer) {
             Err(e) if e.kind() == ErrorKind::WouldBlock => {
                 return PostAction::Continue;
-            },
+            }
             Ok(0) => Ok(mem::take(&mut self.buffer)),
             Ok(_) => {
                 return PostAction::Continue;
-            },
+            }
             Err(e) => Err(Arc::new(e)),
         };
 
@@ -413,7 +555,9 @@ impl DataFetch {
 
         state.dispatched_events = true;
 
-        state.data_transfer_state.fetch_completed(self.id, self.serial);
+        state
+            .data_transfer_state
+            .fetch_completed(self.id, self.serial);
 
         PostAction::Remove
     }
@@ -463,7 +607,11 @@ pub struct DataTransferState {
 
 impl DataTransferState {
     fn session_mut(&mut self, id: DataTransferId) -> Option<Session<'_>> {
-        if let Some(session) = self.drags.values_mut().find(|drag| drag.data.transfer_id() == id) {
+        if let Some(session) = self
+            .drags
+            .values_mut()
+            .find(|drag| drag.data.transfer_id() == id)
+        {
             return Some(Session::Drag(session));
         }
 
@@ -481,8 +629,10 @@ impl DataTransferState {
     }
 
     fn send_data_mut(&mut self, source: &WlDataSource) -> Option<&mut dyn DataTransferSend> {
-        if let Some(drag) =
-            self.send_drag.as_mut().filter(|drag| drag.data_source.inner() == source)
+        if let Some(drag) = self
+            .send_drag
+            .as_mut()
+            .filter(|drag| drag.data_source.inner() == source)
         {
             return Some(drag.data.as_mut());
         }
@@ -518,12 +668,21 @@ impl WingyState {
                     .iter()
                     .find_map(|(window_id, window)| {
                         let window = window.lock().unwrap();
-                        window.focused_seats().any(|id| id == seat).then_some(*window_id)
+                        window
+                            .focused_seats()
+                            .any(|id| id == seat)
+                            .then_some(*window_id)
                     })
-                    .or_else(|| self.seats.get(seat)?.pointer_data()?.data().focused_window())
+                    .or_else(|| {
+                        self.seats
+                            .get(seat)?
+                            .pointer_data()?
+                            .data()
+                            .focused_window()
+                    })
                     .or_else(|| windows.keys().next().copied())
                     .ok_or(TransferError::Failed)?
-            },
+            }
         };
 
         let mime_type_str = mime_type.to_string();
@@ -598,7 +757,7 @@ impl WingyState {
                 Err(e) => {
                     tracing::error!("{e}");
                     return;
-                },
+                }
             },
             SendData::Bytes(binary) => Cursor::new(binary),
             _ => return,
@@ -615,16 +774,16 @@ impl WingyState {
                 match file.write(encoded_bytes) {
                     Ok(0) => {
                         break PostAction::Remove;
-                    },
+                    }
                     Ok(consumed) => {
                         encoder.consume(consumed);
-                    },
+                    }
                     Err(e) if e.kind() == ErrorKind::WouldBlock => {
                         break PostAction::Continue;
-                    },
+                    }
                     Err(_) => {
                         break PostAction::Remove;
-                    },
+                    }
                 }
             }
         });
@@ -667,12 +826,17 @@ impl DataSourceHandler for WingyState {
 
     fn cancelled(&mut self, _: &Connection, _: &QueueHandle<Self>, source: &WlDataSource) {
         let send_clipboard = &mut self.data_transfer_state.send_clipboard;
-        if send_clipboard.take_if(|clipboard| clipboard.data_source.inner() == source).is_some() {
+        if send_clipboard
+            .take_if(|clipboard| clipboard.data_source.inner() == source)
+            .is_some()
+        {
             return;
         }
 
-        let Some(current_drag) =
-            self.data_transfer_state.send_drag.take_if(|drag| drag.data_source.inner() == source)
+        let Some(current_drag) = self
+            .data_transfer_state
+            .send_drag
+            .take_if(|drag| drag.data_source.inner() == source)
         else {
             return;
         };
@@ -680,7 +844,8 @@ impl DataSourceHandler for WingyState {
         let window_id = current_drag.window_id;
         let id = current_drag.data_transfer_id;
 
-        self.events_sink.push_window_event(WindowEvent::OutgoingDragCanceled { id }, window_id);
+        self.events_sink
+            .push_window_event(WindowEvent::OutgoingDragCanceled { id }, window_id);
     }
 
     fn dnd_dropped(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataSource) {
@@ -765,19 +930,27 @@ struct PrimarySelectionSource {
 
 impl DataTransferState {
     fn clipboard_id(&self) -> Option<DataTransferId> {
-        self.clipboards.values().next().map(|clipboard| clipboard.data.transfer_id())
+        self.clipboards
+            .values()
+            .next()
+            .map(|clipboard| clipboard.data.transfer_id())
     }
 
     fn primary_selection_id(&self) -> Option<DataTransferId> {
-        self.primary_selections.values().next().map(|primary| primary.data.transfer_id())
+        self.primary_selections
+            .values()
+            .next()
+            .map(|primary| primary.data.transfer_id())
     }
 }
 
 impl WingyState {
     pub(crate) fn clipboard(&self) -> Result<Option<DataTransferId>, TransferError> {
-        self.data_device_manager_state.as_ref().ok_or(NotSupportedError::new(
-            "Tried to read the clipboard, but data device not enabled",
-        ))?;
+        self.data_device_manager_state
+            .as_ref()
+            .ok_or(NotSupportedError::new(
+                "Tried to read the clipboard, but data device not enabled",
+            ))?;
 
         Ok(self.data_transfer_state.clipboard_id())
     }
@@ -787,11 +960,17 @@ impl WingyState {
         queue_handle: &QueueHandle<Self>,
         send_data: Box<dyn DataTransferSend>,
     ) -> Result<(), TransferError> {
-        let data_device_manager = self.data_device_manager_state.as_ref().ok_or(
-            NotSupportedError::new("Tried to set the clipboard, but data device not enabled"),
-        )?;
+        let data_device_manager =
+            self.data_device_manager_state
+                .as_ref()
+                .ok_or(NotSupportedError::new(
+                    "Tried to set the clipboard, but data device not enabled",
+                ))?;
 
-        let mime_types = send_data.available_types().into_iter().flat_map(MimeType::from_dyn);
+        let mime_types = send_data
+            .available_types()
+            .into_iter()
+            .flat_map(MimeType::from_dyn);
 
         let data_source = data_device_manager.create_copy_paste_source(queue_handle, mime_types);
 
@@ -805,16 +984,20 @@ impl WingyState {
 
         data_source.set_selection(data_device, serial);
 
-        self.data_transfer_state.send_clipboard =
-            Some(ClipboardSource { data_source, data: send_data });
+        self.data_transfer_state.send_clipboard = Some(ClipboardSource {
+            data_source,
+            data: send_data,
+        });
 
         Ok(())
     }
 
     pub(crate) fn primary_selection(&self) -> Result<Option<DataTransferId>, TransferError> {
-        self.primary_selection_manager_state.as_ref().ok_or(NotSupportedError::new(
-            "Tried to read the primary selection, but it is not supported",
-        ))?;
+        self.primary_selection_manager_state
+            .as_ref()
+            .ok_or(NotSupportedError::new(
+                "Tried to read the primary selection, but it is not supported",
+            ))?;
 
         Ok(self.data_transfer_state.primary_selection_id())
     }
@@ -824,11 +1007,17 @@ impl WingyState {
         queue_handle: &QueueHandle<Self>,
         send_data: Box<dyn DataTransferSend>,
     ) -> Result<(), TransferError> {
-        let manager = self.primary_selection_manager_state.as_ref().ok_or(
-            NotSupportedError::new("Tried to set the primary selection, but it is not supported"),
-        )?;
+        let manager =
+            self.primary_selection_manager_state
+                .as_ref()
+                .ok_or(NotSupportedError::new(
+                    "Tried to set the primary selection, but it is not supported",
+                ))?;
 
-        let mime_types = send_data.available_types().into_iter().flat_map(MimeType::from_dyn);
+        let mime_types = send_data
+            .available_types()
+            .into_iter()
+            .flat_map(MimeType::from_dyn);
 
         let data_source = manager.create_selection_source(queue_handle, mime_types);
 
@@ -842,8 +1031,10 @@ impl WingyState {
 
         data_source.set_selection(device, serial);
 
-        self.data_transfer_state.send_primary_selection =
-            Some(PrimarySelectionSource { data_source, data: send_data });
+        self.data_transfer_state.send_primary_selection = Some(PrimarySelectionSource {
+            data_source,
+            data: send_data,
+        });
 
         Ok(())
     }
@@ -945,22 +1136,27 @@ impl DragSession {
             .map(dnd_action_wingy_to_wl)
             .fold(WlDndAction::empty(), BitOr::bitor);
 
-        self.offer.set_actions(all_actions, preferred_action.unwrap_or(WlDndAction::empty()));
+        self.offer.set_actions(
+            all_actions,
+            preferred_action.unwrap_or(WlDndAction::empty()),
+        );
 
         // Some compositors won't even send the "dropped" event if no type
         // has been accepted, so we need to accept _something_ here. The
         // application can accept further types by fetching the data, but
         // this will at least mean that waiting until the drop to start
         // fetching data won't prevent the drop from working at all.
-        let accepted_type =
-            preferred_action.and(self.data.first_mime_type()).map(|mime| mime.to_string());
+        let accepted_type = preferred_action
+            .and(self.data.first_mime_type())
+            .map(|mime| mime.to_string());
         self.accepted = accepted_type.is_some();
         self.offer.accept(self.offer.serial, accepted_type);
     }
 
     fn start_fetch(&mut self, mime_type: String, writefd: OwnedFd, serial: AsyncRequestSerial) {
         self.accepted = true;
-        self.offer.accept(self.offer.serial, Some(mime_type.clone()));
+        self.offer
+            .accept(self.offer.serial, Some(mime_type.clone()));
         receive_to_fd(&self.offer, mime_type, writefd);
         self.fetches.insert(serial);
     }
@@ -1025,12 +1221,17 @@ impl WingyState {
             .map(dnd_action_wingy_to_wl)
             .fold(WlDndAction::empty(), BitOr::bitor);
 
-        let mime_types = send_data.available_types().into_iter().flat_map(MimeType::from_dyn);
+        let mime_types = send_data
+            .available_types()
+            .into_iter()
+            .flat_map(MimeType::from_dyn);
 
-        let data_device_manager = self
-            .data_device_manager_state
-            .as_ref()
-            .ok_or(NotSupportedError::new("Tried to initiate drag, but data device not enabled"))?;
+        let data_device_manager =
+            self.data_device_manager_state
+                .as_ref()
+                .ok_or(NotSupportedError::new(
+                    "Tried to initiate drag, but data device not enabled",
+                ))?;
         let data_source =
             data_device_manager.create_drag_and_drop_source(queue_handle, mime_types, dnd_actions);
 
@@ -1058,7 +1259,9 @@ impl WingyState {
         let windows = self.windows.borrow();
         let window = windows
             .get(&source)
-            .ok_or(os_error!("Tried to initiate drag, but source window ID was invalid"))?
+            .ok_or(os_error!(
+                "Tried to initiate drag, but source window ID was invalid"
+            ))?
             .lock()
             .unwrap();
 
@@ -1068,9 +1271,15 @@ impl WingyState {
         let seat = window
             .focused_seats()
             // HACK: How do we get the correct seat for pointers here?
-            .find_map(|seat| self.seats.get(seat).filter(|seat| seat.data_device().is_some()))
+            .find_map(|seat| {
+                self.seats
+                    .get(seat)
+                    .filter(|seat| seat.data_device().is_some())
+            })
             .ok_or(NotSupportedError::new(NO_POINTER_CAP))?;
-        let data_device = seat.data_device().ok_or(NotSupportedError::new(NO_POINTER_CAP))?;
+        let data_device = seat
+            .data_device()
+            .ok_or(NotSupportedError::new(NO_POINTER_CAP))?;
 
         let serial = seat
             .pointer_data()
@@ -1092,8 +1301,13 @@ impl WingyState {
             surface.wl_surface().commit();
         }
 
-        self.data_transfer_state.send_drag =
-            Some(DragSource::new(transfer_id, data_source, send_data, icon_surface, source));
+        self.data_transfer_state.send_drag = Some(DragSource::new(
+            transfer_id,
+            data_source,
+            send_data,
+            icon_surface,
+            source,
+        ));
 
         Ok(transfer_id)
     }
@@ -1196,7 +1410,10 @@ impl DataDeviceHandler for WingyState {
         let view = drag.with_mime_types(|types| {
             DataOffer::new(types, make_data_transfer_id(device.clone(), drag.serial))
         });
-        let offer = OfferHandle { data: drag.inner().clone(), serial: drag.serial };
+        let offer = OfferHandle {
+            data: drag.inner().clone(),
+            serial: drag.serial,
+        };
 
         let id = view.transfer_id();
 
@@ -1216,7 +1433,10 @@ impl DataDeviceHandler for WingyState {
         let position: PhysicalPosition<f64> = LogicalPosition::new(x, y).to_physical(scale_factor);
 
         self.events_sink.push_window_event(
-            WindowEvent::DragEntered { id, position: Some(position) },
+            WindowEvent::DragEntered {
+                id,
+                position: Some(position),
+            },
             window_id,
         );
     }
@@ -1227,7 +1447,9 @@ impl DataDeviceHandler for WingyState {
                 let session = entry.remove();
 
                 self.events_sink.push_window_event(
-                    WindowEvent::DragLeft { id: session.data.transfer_id() },
+                    WindowEvent::DragLeft {
+                        id: session.data.transfer_id(),
+                    },
                     session.window_id,
                 );
 
@@ -1261,7 +1483,11 @@ impl DataDeviceHandler for WingyState {
         let position: PhysicalPosition<f64> = LogicalPosition::new(x, y).to_physical(scale_factor);
 
         self.events_sink.push_window_event(
-            WindowEvent::DragPosition { id, position, proposed_action },
+            WindowEvent::DragPosition {
+                id,
+                position,
+                proposed_action,
+            },
             window_id,
         );
     }
@@ -1273,7 +1499,9 @@ impl DataDeviceHandler for WingyState {
         *serial = serial.wrapping_add(1);
         let serial = *serial;
 
-        let offer = data_device.data::<DataDeviceData>().and_then(|data| data.selection_offer());
+        let offer = data_device
+            .data::<DataDeviceData>()
+            .and_then(|data| data.selection_offer());
         let Some(offer) = offer else {
             self.data_transfer_state.clipboards.remove(&device);
             return;
@@ -1337,7 +1565,9 @@ impl PrimarySelectionDeviceHandler for WingyState {
         };
 
         let Some(offer) = data.selection_offer() else {
-            self.data_transfer_state.primary_selections.remove(&device_id);
+            self.data_transfer_state
+                .primary_selections
+                .remove(&device_id);
             return;
         };
 
@@ -1350,7 +1580,9 @@ impl PrimarySelectionDeviceHandler for WingyState {
             fetches: HashSet::default(),
         };
 
-        self.data_transfer_state.primary_selections.insert(device_id, session);
+        self.data_transfer_state
+            .primary_selections
+            .insert(device_id, session);
     }
 }
 
@@ -1399,9 +1631,13 @@ mod tests {
 
     #[test]
     fn plaintext_advertises_native_and_xwayland_mime_types() {
-        let types: Vec<_> =
-            MimeType::from_dyn(&TypeHint::Plaintext).map(|mime| mime.to_string()).collect();
-        assert_eq!(types, [TEXT_PLAIN_CHARSET_UTF8, TEXT_PLAIN, TEXT_PLAIN_UTF8_STRING]);
+        let types: Vec<_> = MimeType::from_dyn(&TypeHint::Plaintext)
+            .map(|mime| mime.to_string())
+            .collect();
+        assert_eq!(
+            types,
+            [TEXT_PLAIN_CHARSET_UTF8, TEXT_PLAIN, TEXT_PLAIN_UTF8_STRING]
+        );
     }
 
     #[test]
@@ -1432,9 +1668,14 @@ mod tests {
     #[test]
     fn invalid_utf8_and_unsupported_charsets_remain_errors() {
         let invalid = MimeData::new(MimeType::parse(TEXT_PLAIN.into()), Ok(vec![0xff]));
-        assert_eq!(invalid.try_as_string().unwrap_err().kind(), io::ErrorKind::InvalidData);
-        let unsupported =
-            MimeData::new(MimeType::parse("text/plain;charset=latin1".into()), Ok(vec![b'a']));
+        assert_eq!(
+            invalid.try_as_string().unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        let unsupported = MimeData::new(
+            MimeType::parse("text/plain;charset=latin1".into()),
+            Ok(vec![b'a']),
+        );
         assert!(unsupported.try_as_string().is_err());
     }
 }

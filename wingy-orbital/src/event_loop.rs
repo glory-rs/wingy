@@ -151,7 +151,7 @@ fn convert_scancode(scancode: u8) -> (PhysicalKey, Option<NamedKey>) {
 
         orbclient::K_MEDIA_FAST_FORWARD => {
             (KeyCode::MediaFastForward, Some(NamedKey::MediaFastForward))
-        },
+        }
         orbclient::K_MEDIA_REWIND => (KeyCode::MediaRewind, Some(NamedKey::MediaRewind)),
         orbclient::K_MEDIA_STOP => (KeyCode::MediaStop, Some(NamedKey::MediaStop)),
 
@@ -172,7 +172,11 @@ pub fn physicalkey_to_scancode(_physical_key: PhysicalKey) -> Option<u32> {
 }
 
 fn element_state(pressed: bool) -> event::ElementState {
-    if pressed { event::ElementState::Pressed } else { event::ElementState::Released }
+    if pressed {
+        event::ElementState::Pressed
+    } else {
+        event::ElementState::Released
+    }
 }
 
 bitflags! {
@@ -271,39 +275,69 @@ impl EventState {
         let mut state = ModifiersState::empty();
         let mut pressed_mods = ModifiersKeys::empty();
 
-        if self.keyboard.intersects(KeyboardModifierState::LSHIFT | KeyboardModifierState::RSHIFT) {
+        if self
+            .keyboard
+            .intersects(KeyboardModifierState::LSHIFT | KeyboardModifierState::RSHIFT)
+        {
             state |= ModifiersState::SHIFT;
         }
 
-        pressed_mods
-            .set(ModifiersKeys::LSHIFT, self.keyboard.contains(KeyboardModifierState::LSHIFT));
-        pressed_mods
-            .set(ModifiersKeys::RSHIFT, self.keyboard.contains(KeyboardModifierState::RSHIFT));
+        pressed_mods.set(
+            ModifiersKeys::LSHIFT,
+            self.keyboard.contains(KeyboardModifierState::LSHIFT),
+        );
+        pressed_mods.set(
+            ModifiersKeys::RSHIFT,
+            self.keyboard.contains(KeyboardModifierState::RSHIFT),
+        );
 
-        if self.keyboard.intersects(KeyboardModifierState::LCTRL | KeyboardModifierState::RCTRL) {
+        if self
+            .keyboard
+            .intersects(KeyboardModifierState::LCTRL | KeyboardModifierState::RCTRL)
+        {
             state |= ModifiersState::CONTROL;
         }
 
-        pressed_mods
-            .set(ModifiersKeys::LCONTROL, self.keyboard.contains(KeyboardModifierState::LCTRL));
-        pressed_mods
-            .set(ModifiersKeys::RCONTROL, self.keyboard.contains(KeyboardModifierState::RCTRL));
+        pressed_mods.set(
+            ModifiersKeys::LCONTROL,
+            self.keyboard.contains(KeyboardModifierState::LCTRL),
+        );
+        pressed_mods.set(
+            ModifiersKeys::RCONTROL,
+            self.keyboard.contains(KeyboardModifierState::RCTRL),
+        );
 
-        if self.keyboard.intersects(KeyboardModifierState::LALT | KeyboardModifierState::RALT) {
+        if self
+            .keyboard
+            .intersects(KeyboardModifierState::LALT | KeyboardModifierState::RALT)
+        {
             state |= ModifiersState::ALT;
         }
 
-        pressed_mods.set(ModifiersKeys::LALT, self.keyboard.contains(KeyboardModifierState::LALT));
-        pressed_mods.set(ModifiersKeys::RALT, self.keyboard.contains(KeyboardModifierState::RALT));
+        pressed_mods.set(
+            ModifiersKeys::LALT,
+            self.keyboard.contains(KeyboardModifierState::LALT),
+        );
+        pressed_mods.set(
+            ModifiersKeys::RALT,
+            self.keyboard.contains(KeyboardModifierState::RALT),
+        );
 
-        if self.keyboard.intersects(KeyboardModifierState::LMETA | KeyboardModifierState::RMETA) {
+        if self
+            .keyboard
+            .intersects(KeyboardModifierState::LMETA | KeyboardModifierState::RMETA)
+        {
             state |= ModifiersState::META
         }
 
-        pressed_mods
-            .set(ModifiersKeys::LMETA, self.keyboard.contains(KeyboardModifierState::LMETA));
-        pressed_mods
-            .set(ModifiersKeys::RMETA, self.keyboard.contains(KeyboardModifierState::RMETA));
+        pressed_mods.set(
+            ModifiersKeys::LMETA,
+            self.keyboard.contains(KeyboardModifierState::LMETA),
+        );
+        pressed_mods.set(
+            ModifiersKeys::RMETA,
+            self.keyboard.contains(KeyboardModifierState::RMETA),
+        );
 
         Modifiers::new(state, pressed_mods)
     }
@@ -349,7 +383,10 @@ impl EventLoop {
                 redraws: Arc::new(Mutex::new(VecDeque::new())),
                 destroys: Arc::new(Mutex::new(VecDeque::new())),
                 event_socket,
-                event_loop_proxy: Arc::new(EventLoopProxy { wake_socket, user_events_sender }),
+                event_loop_proxy: Arc::new(EventLoopProxy {
+                    wake_socket,
+                    user_events_sender,
+                }),
             },
             user_events_receiver,
         })
@@ -368,7 +405,11 @@ impl EventLoop {
         }
 
         match event_option {
-            EventOption::Key(KeyEvent { character: _, scancode, pressed }) => {
+            EventOption::Key(KeyEvent {
+                character: _,
+                scancode,
+                pressed,
+            }) => {
                 // Convert scancode
                 let (physical_key, named_key_opt) = convert_scancode(scancode);
 
@@ -434,10 +475,10 @@ impl EventLoop {
                         event::WindowEvent::ModifiersChanged(event_state.modifiers()),
                     );
                 }
-            },
+            }
             EventOption::TextInput(event) => {
                 event_state.text_input_event = Some(event);
-            },
+            }
             EventOption::Mouse(MouseEvent { x, y }) => {
                 event_state.mouse_pos = (x, y);
                 app.window_event(
@@ -450,15 +491,21 @@ impl EventLoop {
                         source: event::PointerSource::Mouse,
                     },
                 );
-            },
+            }
             EventOption::MouseRelative(MouseRelativeEvent { dx, dy }) => {
                 app.device_event(
                     window_target,
                     None,
-                    event::DeviceEvent::PointerMotion { delta: (dx as f64, dy as f64) },
+                    event::DeviceEvent::PointerMotion {
+                        delta: (dx as f64, dy as f64),
+                    },
                 );
-            },
-            EventOption::Button(ButtonEvent { left, middle, right }) => {
+            }
+            EventOption::Button(ButtonEvent {
+                left,
+                middle,
+                right,
+            }) => {
                 while let Some((button, state)) = event_state.mouse(left, middle, right) {
                     app.window_event(
                         window_target,
@@ -473,7 +520,7 @@ impl EventLoop {
                         },
                     );
                 }
-            },
+            }
             EventOption::Scroll(ScrollEvent { x, y }) => {
                 app.window_event(
                     window_target,
@@ -485,20 +532,24 @@ impl EventLoop {
                         source: event::ScrollSource::Unknown,
                     },
                 );
-            },
+            }
             EventOption::Quit(QuitEvent {}) => {
                 app.window_event(window_target, window_id, event::WindowEvent::CloseRequested);
-            },
+            }
             EventOption::Focus(FocusEvent { focused }) => {
-                app.window_event(window_target, window_id, event::WindowEvent::Focused(focused));
-            },
+                app.window_event(
+                    window_target,
+                    window_id,
+                    event::WindowEvent::Focused(focused),
+                );
+            }
             EventOption::Move(MoveEvent { x, y }) => {
                 app.window_event(
                     window_target,
                     window_id,
                     event::WindowEvent::Moved((x, y).into()),
                 );
-            },
+            }
             EventOption::Resize(ResizeEvent { width, height }) => {
                 app.window_event(
                     window_target,
@@ -508,7 +559,7 @@ impl EventLoop {
 
                 // Acknowledge resize after event loop.
                 event_state.resize_opt = Some((width, height));
-            },
+            }
             // TODO: Screen, Clipboard, Drop
             EventOption::Hover(HoverEvent { entered }) => {
                 let event = if entered {
@@ -528,10 +579,10 @@ impl EventLoop {
                 };
 
                 app.window_event(window_target, window_id, event);
-            },
+            }
             other => {
                 tracing::warn!("unhandled event: {:?}", other);
-            },
+            }
         }
     }
 
@@ -544,13 +595,13 @@ impl EventLoop {
             match self.pump_app_events(None, &mut app) {
                 PumpStatus::Exit(0) => {
                     break Ok(());
-                },
+                }
                 PumpStatus::Exit(code) => {
                     break Err(EventLoopError::ExitFailure(code));
-                },
+                }
                 _ => {
                     continue;
-                },
+                }
             }
         };
 
@@ -605,7 +656,11 @@ impl EventLoop {
                 let mut destroys = self.window_target.destroys.lock().unwrap();
                 destroys.pop_front()
             } {
-                app.window_event(&self.window_target, destroy_id, event::WindowEvent::Destroyed);
+                app.window_event(
+                    &self.window_target,
+                    destroy_id,
+                    event::WindowEvent::Destroyed,
+                );
                 self.windows
                     .retain(|(window, _event_state)| WindowId::from_raw(window.fd()) != destroy_id);
             }
@@ -727,7 +782,7 @@ impl EventLoop {
                 Err(err) if err.is_interrupt() => continue,
                 Err(err) => {
                     panic!("failed to read event: {err}");
-                },
+                }
             }
         };
 
@@ -740,14 +795,23 @@ impl EventLoop {
         // Normal window event or spurious timeout.
         let cause = match self.window_target.control_flow() {
             ControlFlow::Poll => StartCause::Poll,
-            ControlFlow::Wait => StartCause::WaitCancelled { start, requested_resume: None },
+            ControlFlow::Wait => StartCause::WaitCancelled {
+                start,
+                requested_resume: None,
+            },
             ControlFlow::WaitUntil(deadline) => {
                 if Instant::now() < deadline {
-                    StartCause::WaitCancelled { start, requested_resume: Some(deadline) }
+                    StartCause::WaitCancelled {
+                        start,
+                        requested_resume: Some(deadline),
+                    }
                 } else {
-                    StartCause::ResumeTimeReached { start, requested_resume: deadline }
+                    StartCause::ResumeTimeReached {
+                        start,
+                        requested_resume: deadline,
+                    }
                 }
-            },
+            }
         };
 
         // Do actual event processing
@@ -914,5 +978,7 @@ pub struct PlatformSpecificEventLoopAttributes {}
 /// equates to an infinite timeout, not a zero timeout (so can't just use
 /// `Option::min`)
 fn min_timeout(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
-    a.map_or(b, |a_timeout| b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout))))
+    a.map_or(b, |a_timeout| {
+        b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout)))
+    })
 }

@@ -263,7 +263,10 @@ mod tests {
         let place = |anchor: WindowAnchor, gravity: WindowGravity| {
             let positioner = WindowPositioner::new(
                 anchor,
-                (Position::Logical(anchor_position), Size::Logical(anchor_size)),
+                (
+                    Position::Logical(anchor_position),
+                    Size::Logical(anchor_size),
+                ),
                 offset,
                 gravity,
                 WindowConstraintAdjustment::empty(),
@@ -317,8 +320,10 @@ mod tests {
             (anchor_position, anchor_size),
             (origin, size),
         );
-        let anchor_center =
-            LogicalPosition::new(100. + anchor_size.width / 2., 100. + anchor_size.height / 2.);
+        let anchor_center = LogicalPosition::new(
+            100. + anchor_size.width / 2.,
+            100. + anchor_size.height / 2.,
+        );
         assert_eq!(
             origin,
             LogicalPosition::new(
@@ -349,13 +354,21 @@ mod tests {
         // entirely to the left of the anchor rect instead, fully inside the clip region.
         let positioner = WindowPositioner::new(
             WindowAnchor::TopRight,
-            (Position::Logical(anchor_position), Size::Logical(anchor_size)),
+            (
+                Position::Logical(anchor_position),
+                Size::Logical(anchor_size),
+            ),
             offset,
             WindowGravity::BottomRight,
             flip_only,
         );
         let (origin, size) = place_window(&positioner, 1.0, popup_size, (clip_position, clip_size));
-        draw("flip", (clip_position, clip_size), (anchor_position, anchor_size), (origin, size));
+        draw(
+            "flip",
+            (clip_position, clip_size),
+            (anchor_position, anchor_size),
+            (origin, size),
+        );
         assert!(origin.x >= 0. && origin.x + size.width <= 300.);
         assert_eq!(size, popup_size);
         // Flipped horizontally: popup's right edge lands on the anchor rect's left edge
@@ -380,7 +393,10 @@ mod tests {
 
         let positioner = WindowPositioner::new(
             WindowAnchor::BottomRight,
-            (Position::Logical(anchor_position), Size::Logical(LogicalSize::new(0., 0.))),
+            (
+                Position::Logical(anchor_position),
+                Size::Logical(LogicalSize::new(0., 0.)),
+            ),
             offset,
             WindowGravity::BottomRight,
             slide_only,
@@ -412,7 +428,10 @@ mod tests {
 
         let positioner = WindowPositioner::new(
             WindowAnchor::TopLeft,
-            (Position::Logical(anchor_position), Size::Logical(LogicalSize::new(0., 0.))),
+            (
+                Position::Logical(anchor_position),
+                Size::Logical(LogicalSize::new(0., 0.)),
+            ),
             offset,
             WindowGravity::BottomRight,
             resize_only,
@@ -447,7 +466,10 @@ mod tests {
 
         let positioner = WindowPositioner::new(
             WindowAnchor::TopLeft,
-            (Position::Logical(anchor_position), Size::Logical(LogicalSize::new(0., 0.))),
+            (
+                Position::Logical(anchor_position),
+                Size::Logical(LogicalSize::new(0., 0.)),
+            ),
             offset,
             WindowGravity::BottomRight,
             resize_only,
@@ -477,7 +499,10 @@ mod tests {
 
         let positioner = WindowPositioner::new(
             WindowAnchor::TopLeft,
-            (Position::Logical(anchor_position), Size::Logical(LogicalSize::new(0., 0.))),
+            (
+                Position::Logical(anchor_position),
+                Size::Logical(LogicalSize::new(0., 0.)),
+            ),
             offset,
             WindowGravity::BottomRight,
             WindowConstraintAdjustment::empty(),
@@ -505,7 +530,10 @@ mod tests {
 
         let positioner = WindowPositioner::new(
             WindowAnchor::TopLeft,
-            (Position::Logical(anchor_position), Size::Logical(LogicalSize::new(0., 0.))),
+            (
+                Position::Logical(anchor_position),
+                Size::Logical(LogicalSize::new(0., 0.)),
+            ),
             offset,
             WindowGravity::BottomRight,
             WindowConstraintAdjustment::all(),

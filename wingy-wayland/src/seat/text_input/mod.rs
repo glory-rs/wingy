@@ -77,11 +77,13 @@ impl Dispatch<ZwpTextInputV3, TextInputData, WingyState> for TextInputState {
                     text_input.set_state(Some(text_input_state), true);
                     // The input method doesn't have to reply anything, so a synthetic event
                     // carrying an empty state notifies the application about its presence.
-                    state.events_sink.push_window_event(WindowEvent::Ime(Ime::Enabled), window_id);
+                    state
+                        .events_sink
+                        .push_window_event(WindowEvent::Ime(Ime::Enabled), window_id);
                 }
 
                 window.text_input_entered(text_input);
-            },
+            }
             TextInputEvent::Leave { surface } => {
                 text_input_data.surface = None;
                 text_input_data.last_preedit_empty = true;
@@ -101,9 +103,15 @@ impl Dispatch<ZwpTextInputV3, TextInputData, WingyState> for TextInputState {
 
                 window.text_input_left(text_input);
 
-                state.events_sink.push_window_event(WindowEvent::Ime(Ime::Disabled), window_id);
-            },
-            TextInputEvent::PreeditString { text, cursor_begin, cursor_end } => {
+                state
+                    .events_sink
+                    .push_window_event(WindowEvent::Ime(Ime::Disabled), window_id);
+            }
+            TextInputEvent::PreeditString {
+                text,
+                cursor_begin,
+                cursor_end,
+            } => {
                 let text = text.unwrap_or_default();
                 let cursor_begin = usize::try_from(cursor_begin)
                     .ok()
@@ -112,18 +120,25 @@ impl Dispatch<ZwpTextInputV3, TextInputData, WingyState> for TextInputState {
                     .ok()
                     .and_then(|idx| text.is_char_boundary(idx).then_some(idx));
 
-                text_input_data.pending_preedit = Some(Preedit { text, cursor_begin, cursor_end })
-            },
+                text_input_data.pending_preedit = Some(Preedit {
+                    text,
+                    cursor_begin,
+                    cursor_end,
+                })
+            }
             TextInputEvent::CommitString { text } => {
                 text_input_data.pending_preedit = None;
                 text_input_data.pending_commit = text;
-            },
-            TextInputEvent::DeleteSurroundingText { before_length, after_length } => {
+            }
+            TextInputEvent::DeleteSurroundingText {
+                before_length,
+                after_length,
+            } => {
                 text_input_data.pending_delete = Some(DeleteSurroundingText {
                     before: before_length as usize,
                     after: after_length as usize,
                 });
-            },
+            }
             TextInputEvent::Done { .. } => {
                 let window_id = match text_input_data.surface.as_ref() {
                     Some(surface) => crate::make_wid(surface),
@@ -179,8 +194,9 @@ impl Dispatch<ZwpTextInputV3, TextInputData, WingyState> for TextInputState {
 
                 // Send preedit.
                 if let Some(preedit) = text_input_data.pending_preedit.take() {
-                    let cursor_range =
-                        preedit.cursor_begin.map(|b| (b, preedit.cursor_end.unwrap_or(b)));
+                    let cursor_range = preedit
+                        .cursor_begin
+                        .map(|b| (b, preedit.cursor_end.unwrap_or(b)));
 
                     text_input_data.last_preedit_empty = false;
                     state.events_sink.push_window_event(
@@ -188,8 +204,8 @@ impl Dispatch<ZwpTextInputV3, TextInputData, WingyState> for TextInputState {
                         window_id,
                     );
                 }
-            },
-            _ => {},
+            }
+            _ => {}
         }
     }
 }
@@ -208,7 +224,7 @@ impl ZwpTextInputV3Ext for ZwpTextInputV3 {
                 self.disable();
                 self.commit();
                 return;
-            },
+            }
         };
 
         if send_enable {
@@ -346,8 +362,9 @@ impl ClientState {
 
     /// Updates the fields of the state which are present in update_fields.
     pub fn update(&mut self, request_data: ImeRequestData, scale_factor: f64) {
-        if let Some((hint, purpose)) =
-            request_data.hint_and_purpose.filter(|_| self.capabilities.hint_and_purpose())
+        if let Some((hint, purpose)) = request_data
+            .hint_and_purpose
+            .filter(|_| self.capabilities.hint_and_purpose())
         {
             self.content_type = (hint, purpose).into();
         }
@@ -372,7 +389,9 @@ impl ClientState {
     }
 
     pub fn content_type(&self) -> Option<ContentType> {
-        self.capabilities.hint_and_purpose().then_some(self.content_type)
+        self.capabilities
+            .hint_and_purpose()
+            .then_some(self.content_type)
     }
 
     pub fn cursor_area(&self) -> Option<(LogicalPosition<u32>, LogicalSize<u32>)> {
@@ -380,7 +399,9 @@ impl ClientState {
     }
 
     pub fn surrounding_text(&self) -> Option<&ImeSurroundingText> {
-        self.capabilities.surrounding_text().then_some(&self.surrounding_text)
+        self.capabilities
+            .surrounding_text()
+            .then_some(&self.surrounding_text)
     }
 }
 
@@ -449,13 +470,19 @@ impl From<(ImeHint, ImePurpose)> for ContentType {
             new_hint |= ContentHint::Multiline;
         }
 
-        Self { hint: new_hint, purpose }
+        Self {
+            hint: new_hint,
+            purpose,
+        }
     }
 }
 
 impl Default for ContentType {
     fn default() -> Self {
-        ContentType { purpose: ContentPurpose::Normal, hint: ContentHint::None }
+        ContentType {
+            purpose: ContentPurpose::Normal,
+            hint: ContentHint::None,
+        }
     }
 }
 

@@ -84,7 +84,8 @@ impl EventLoopProxy {
             "this should only be called from the main thread"
         );
 
-        self.0.with_sender_data(|state| state.awoken.swap(false, Ordering::Relaxed))
+        self.0
+            .with_sender_data(|state| state.awoken.swap(false, Ordering::Relaxed))
     }
 }
 

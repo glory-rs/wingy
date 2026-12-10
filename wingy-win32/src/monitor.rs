@@ -41,7 +41,9 @@ impl std::hash::Hash for VideoModeHandle {
 
 impl std::fmt::Debug for VideoModeHandle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("VideoMode").field("mode", &self.mode).finish()
+        f.debug_struct("VideoMode")
+            .field("mode", &self.mode)
+            .finish()
     }
 }
 
@@ -52,12 +54,19 @@ impl VideoModeHandle {
         assert!(has_flag(native_video_mode.dmFields, REQUIRED_FIELDS));
 
         let mode = VideoMode::new(
-            (native_video_mode.dmPelsWidth, native_video_mode.dmPelsHeight).into(),
+            (
+                native_video_mode.dmPelsWidth,
+                native_video_mode.dmPelsHeight,
+            )
+                .into(),
             NonZeroU16::new(native_video_mode.dmBitsPerPel as u16),
             NonZeroU32::new(native_video_mode.dmDisplayFrequency * 1000),
         );
 
-        VideoModeHandle { mode, native_video_mode: Box::new(native_video_mode) }
+        VideoModeHandle {
+            mode,
+            native_video_mode: Box::new(native_video_mode),
+        }
     }
 }
 
@@ -100,9 +109,16 @@ pub(crate) fn get_monitor_info(hmonitor: HMONITOR) -> Result<MONITORINFOEXW, io:
     let mut monitor_info: MONITORINFOEXW = unsafe { mem::zeroed() };
     monitor_info.monitorInfo.cbSize = mem::size_of::<MONITORINFOEXW>() as u32;
     let status = unsafe {
-        GetMonitorInfoW(hmonitor, &mut monitor_info as *mut MONITORINFOEXW as *mut MONITORINFO)
+        GetMonitorInfoW(
+            hmonitor,
+            &mut monitor_info as *mut MONITORINFOEXW as *mut MONITORINFO,
+        )
     };
-    if status == false.into() { Err(io::Error::last_os_error()) } else { Ok(monitor_info) }
+    if status == false.into() {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(monitor_info)
+    }
 }
 
 #[derive(Debug, Clone, Eq, PartialEq, Hash, PartialOrd, Ord)]
@@ -131,7 +147,10 @@ impl MonitorHandle {
     pub(crate) fn work_area(&self) -> Option<(PhysicalPosition<i32>, PhysicalSize<u32>)> {
         let rc_work = get_monitor_info(self.0).ok()?.monitorInfo.rcWork;
         Some((
-            PhysicalPosition { x: rc_work.left, y: rc_work.top },
+            PhysicalPosition {
+                x: rc_work.left,
+                y: rc_work.top,
+            },
             PhysicalSize {
                 width: (rc_work.right - rc_work.left) as u32,
                 height: (rc_work.bottom - rc_work.top) as u32,
@@ -150,7 +169,7 @@ impl MonitorHandle {
             Err(error) => {
                 tracing::warn!("Error from get_monitor_info: {error}");
                 return Box::new(iter::empty());
-            },
+            }
         };
 
         let device_name = monitor_info.szDevice.as_ptr();
@@ -183,14 +202,22 @@ impl MonitorHandleProvider for MonitorHandle {
 
     fn name(&self) -> Option<std::borrow::Cow<'_, str>> {
         let monitor_info = get_monitor_info(self.0).unwrap();
-        Some(decode_wide(&monitor_info.szDevice).to_string_lossy().to_string().into())
+        Some(
+            decode_wide(&monitor_info.szDevice)
+                .to_string_lossy()
+                .to_string()
+                .into(),
+        )
     }
 
     fn position(&self) -> Option<PhysicalPosition<i32>> {
         get_monitor_info(self.0)
             .map(|info| {
                 let rc_monitor = info.monitorInfo.rcMonitor;
-                PhysicalPosition { x: rc_monitor.left, y: rc_monitor.top }
+                PhysicalPosition {
+                    x: rc_monitor.left,
+                    y: rc_monitor.top,
+                }
             })
             .ok()
     }

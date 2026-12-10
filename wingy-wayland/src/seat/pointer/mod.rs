@@ -47,7 +47,7 @@ impl PointerHandler for WingyState {
             None => {
                 warn!("Received pointer event without seat");
                 return;
-            },
+            }
         };
 
         let themed_pointer = match seat_state.pointer.as_ref() {
@@ -55,7 +55,7 @@ impl PointerHandler for WingyState {
             None => {
                 warn!("Received pointer event without pointer");
                 return;
-            },
+            }
         };
 
         for event in events {
@@ -93,14 +93,20 @@ impl PointerHandler for WingyState {
                     ) {
                         let _ = themed_pointer.set_cursor(connection, icon);
                     }
-                },
+                }
                 PointerEventKind::Leave { .. } if parent_surface != surface => {
                     window.frame_point_left();
-                },
-                ref kind @ PointerEventKind::Press { button, serial, time }
-                | ref kind @ PointerEventKind::Release { button, serial, time }
-                    if parent_surface != surface =>
-                {
+                }
+                ref kind @ PointerEventKind::Press {
+                    button,
+                    serial,
+                    time,
+                }
+                | ref kind @ PointerEventKind::Release {
+                    button,
+                    serial,
+                    time,
+                } if parent_surface != surface => {
                     let click = match wayland_button_to_wingy(button) {
                         ButtonSource::Mouse(MouseButton::Left) => FrameClick::Normal,
                         ButtonSource::Mouse(MouseButton::Right) => FrameClick::Alternate,
@@ -118,7 +124,7 @@ impl PointerHandler for WingyState {
                         window_id,
                         &mut self.window_compositor_updates,
                     );
-                },
+                }
                 // Regular events on the main surface.
                 PointerEventKind::Enter { .. } => {
                     self.events_sink.push_window_event(
@@ -135,7 +141,7 @@ impl PointerHandler for WingyState {
 
                     // Set the currently focused surface.
                     pointer.wingy_data().data().inner.lock().unwrap().surface = Some(window_id);
-                },
+                }
                 PointerEventKind::Leave { .. } => {
                     window.pointer_left(Arc::downgrade(themed_pointer));
 
@@ -151,7 +157,7 @@ impl PointerHandler for WingyState {
                         },
                         window_id,
                     );
-                },
+                }
                 PointerEventKind::Motion { .. } => {
                     self.events_sink.push_window_event(
                         WindowEvent::PointerMoved {
@@ -162,12 +168,18 @@ impl PointerHandler for WingyState {
                         },
                         window_id,
                     );
-                },
+                }
                 ref kind @ PointerEventKind::Press { button, serial, .. }
                 | ref kind @ PointerEventKind::Release { button, serial, .. } => {
                     // Update the last button serial.
 
-                    pointer.wingy_data().data().inner.lock().unwrap().latest_button_serial = serial;
+                    pointer
+                        .wingy_data()
+                        .data()
+                        .inner
+                        .lock()
+                        .unwrap()
+                        .latest_button_serial = serial;
                     if matches!(kind, PointerEventKind::Press { .. }) {
                         // For Gnome (Mutter) and possible others only the Press event serial must
                         // be logged!
@@ -191,8 +203,13 @@ impl PointerHandler for WingyState {
                         },
                         window_id,
                     );
-                },
-                PointerEventKind::Axis { horizontal, vertical, source, .. } => {
+                }
+                PointerEventKind::Axis {
+                    horizontal,
+                    vertical,
+                    source,
+                    ..
+                } => {
                     // Get the current phase.
                     let mut pointer_data = pointer.wingy_data().data().inner.lock().unwrap();
 
@@ -248,10 +265,15 @@ impl PointerHandler for WingyState {
                     };
 
                     self.events_sink.push_window_event(
-                        WindowEvent::MouseWheel { device_id: None, delta, phase, source },
+                        WindowEvent::MouseWheel {
+                            device_id: None,
+                            delta,
+                            phase,
+                            source,
+                        },
                         window_id,
                     )
-                },
+                }
             }
         }
     }
@@ -268,7 +290,10 @@ pub struct WingyPointerData {
 
 impl WingyPointerData {
     pub fn new(viewport: Option<WpViewport>) -> Self {
-        Self { inner: Mutex::new(WingyPointerDataInner::default()), viewport }
+        Self {
+            inner: Mutex::new(WingyPointerDataInner::default()),
+            viewport,
+        }
     }
 
     pub fn lock_pointer(
@@ -397,7 +422,9 @@ fn wayland_button_to_wingy(button: u32) -> ButtonSource {
 
     if (BTN_MOUSE..BTN_JOYSTICK).contains(&button) {
         // Mapping orders match
-        MouseButton::try_from_u8((button - BTN_MOUSE) as u8).unwrap().into()
+        MouseButton::try_from_u8((button - BTN_MOUSE) as u8)
+            .unwrap()
+            .into()
     } else {
         ButtonSource::Unknown(button as u16)
     }
@@ -409,7 +436,8 @@ pub trait WingyPointerDataExt {
 
 impl WingyPointerDataExt for WlPointer {
     fn wingy_data(&self) -> &PointerData<WingyPointerData> {
-        self.data::<PointerData<WingyPointerData>>().expect("failed to get pointer data.")
+        self.data::<PointerData<WingyPointerData>>()
+            .expect("failed to get pointer data.")
     }
 }
 
@@ -424,7 +452,9 @@ impl PointerConstraintsState {
         queue_handle: &QueueHandle<WingyState>,
     ) -> Result<Self, BindError> {
         let pointer_constraints = globals.bind(queue_handle, 1..=1, GlobalData)?;
-        Ok(Self { pointer_constraints })
+        Ok(Self {
+            pointer_constraints,
+        })
     }
 }
 

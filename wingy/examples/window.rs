@@ -28,7 +28,9 @@ impl ApplicationHandler for App {
         #[cfg(web_platform)]
         let window_attributes = WindowAttributes::default()
             .with_platform_attributes(Box::new(WindowAttributesWeb::default().with_append(true)));
-        let window = event_loop.create_window(window_attributes).expect("failed creating window");
+        let window = event_loop
+            .create_window(window_attributes)
+            .expect("failed creating window");
 
         let context =
             Context::new(event_loop.owned_display_handle()).expect("failed creating context");
@@ -42,12 +44,15 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => {
                 info!("Close was requested; stopping");
                 event_loop.exit();
-            },
+            }
             WindowEvent::SurfaceResized(surface_size) => {
-                let surface = self.surface.as_mut().expect("resize event without a surface");
+                let surface = self
+                    .surface
+                    .as_mut()
+                    .expect("resize event without a surface");
                 fill::resize(surface, surface_size);
                 surface.window().request_redraw();
-            },
+            }
             WindowEvent::RedrawRequested => {
                 // Redraw the application.
                 //
@@ -55,19 +60,26 @@ impl ApplicationHandler for App {
                 // this event rather than in AboutToWait, since rendering in here allows
                 // the program to gracefully handle redraws requested by the OS.
 
-                let surface = self.surface.as_mut().expect("redraw event without a surface");
+                let surface = self
+                    .surface
+                    .as_mut()
+                    .expect("redraw event without a surface");
 
                 // Notify that you're about to draw.
                 surface.window().pre_present_notify();
 
                 // Draw.
-                let mut buffer = surface.buffer_mut().expect("Failed to get the softbuffer buffer");
+                let mut buffer = surface
+                    .buffer_mut()
+                    .expect("Failed to get the softbuffer buffer");
                 buffer.fill(0xff181818);
-                buffer.present().expect("Failed to present the softbuffer buffer");
+                buffer
+                    .present()
+                    .expect("Failed to present the softbuffer buffer");
 
                 // For contiguous redraw loop you can request a redraw from here.
                 // surface.window().request_redraw();
-            },
+            }
             _ => (),
         }
     }

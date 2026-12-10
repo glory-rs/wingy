@@ -21,13 +21,17 @@ impl fmt::Debug for EventHandler {
             Ok(None) => "<not set>",
             Err(_) => "<in use>",
         };
-        f.debug_struct("EventHandler").field("state", &state).finish_non_exhaustive()
+        f.debug_struct("EventHandler")
+            .field("state", &state)
+            .finish_non_exhaustive()
     }
 }
 
 impl EventHandler {
     pub fn new() -> Self {
-        Self { inner: RefCell::new(None) }
+        Self {
+            inner: RefCell::new(None),
+        }
     }
 
     /// Set the event loop handler for the duration of the given closure.
@@ -56,13 +60,13 @@ impl EventHandler {
         match self.inner.try_borrow_mut().as_deref_mut() {
             Ok(Some(_)) => {
                 unreachable!("tried to set handler while another was already set");
-            },
+            }
             Ok(data @ None) => {
                 *data = Some(handler);
-            },
+            }
             Err(_) => {
                 unreachable!("tried to set handler that is currently in use");
-            },
+            }
         }
 
         struct ClearOnDrop<'a>(&'a EventHandler);
@@ -74,11 +78,11 @@ impl EventHandler {
                         let handler = data.take();
                         // Explicitly `Drop` the application handler.
                         drop(handler);
-                    },
+                    }
                     Ok(None) => {
                         // Allowed, happens if the handler was cleared manually
                         // elsewhere (such as in `applicationWillTerminate:`).
-                    },
+                    }
                     // We use `eprintln!` here over `tracing::error!`, since we're going to abort
                     // immediately after this, and it'd be annoying for the user if they didn't get
                     // any feedback on that if they don't have a tracing subscriber.
@@ -93,7 +97,7 @@ impl EventHandler {
                         // weren't able to unset the handler.
                         eprintln!("tried to clear handler that is currently in use");
                         std::process::abort();
-                    },
+                    }
                 }
             }
         }
@@ -126,17 +130,17 @@ impl EventHandler {
                 // If the handler unwinds, the `RefMut` will ensure that the
                 // handler is no longer borrowed.
                 callback(&mut **user_app);
-            },
+            }
             Ok(None) => {
                 // `NSApplication`, our app state and this handler are all
                 // global state and so it's not impossible that we could get
                 // an event after the application has exited the `EventLoop`.
                 tracing::error!("tried to run event handler, but no handler was set");
-            },
+            }
             Err(_) => {
                 // Prevent re-entrancy.
                 panic!("tried to handle event while another event is currently being handled");
-            },
+            }
         }
     }
 
@@ -146,14 +150,14 @@ impl EventHandler {
                 let handler = data.take();
                 // Explicitly `Drop` the application handler.
                 drop(handler);
-            },
+            }
             Ok(None) => {
                 // When terminating, we expect the application handler to still be registered.
                 tracing::error!("tried to clear handler, but no handler was set");
-            },
+            }
             Err(_) => {
                 panic!("tried to clear handler while an event is currently being handled");
-            },
+            }
         }
     }
 }

@@ -44,8 +44,14 @@ impl EventLoopWaker {
                 ptr::null_mut(),
             )
             .unwrap();
-            CFRunLoop::main().unwrap().add_timer(Some(&timer), kCFRunLoopCommonModes);
-            Self { timer, start_instant: Instant::now(), next_fire_date: None }
+            CFRunLoop::main()
+                .unwrap()
+                .add_timer(Some(&timer), kCFRunLoopCommonModes);
+            Self {
+                timer,
+                start_instant: Instant::now(),
+                next_fire_date: None,
+            }
         }
     }
 
@@ -68,7 +74,7 @@ impl EventLoopWaker {
         match instant {
             Some(instant) if now >= instant => {
                 self.start();
-            },
+            }
             Some(instant) => {
                 if self.next_fire_date != Some(instant) {
                     self.next_fire_date = Some(instant);
@@ -78,10 +84,10 @@ impl EventLoopWaker {
                         + duration.as_secs() as f64;
                     self.timer.set_next_fire_date(current + fsecs);
                 }
-            },
+            }
             None => {
                 self.stop();
-            },
+            }
         }
     }
 }

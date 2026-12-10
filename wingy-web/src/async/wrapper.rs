@@ -55,7 +55,15 @@ impl<V, S: Clone + Send, E> Wrapper<V, S, E> {
             }
         });
 
-        Self { value: Value { value, local: PhantomData }, handler, sender_data, sender_handler }
+        Self {
+            value: Value {
+                value,
+                local: PhantomData,
+            },
+            handler,
+            sender_data,
+            sender_handler,
+        }
     }
 
     pub fn send(&self, event: E) {
@@ -78,7 +86,10 @@ impl<V, S: Clone + Send, E> Wrapper<V, S, E> {
 impl<V, S: Clone + Send, E> Clone for Wrapper<V, S, E> {
     fn clone(&self) -> Self {
         Self {
-            value: Value { value: self.value.value.clone(), local: PhantomData },
+            value: Value {
+                value: self.value.value.clone(),
+                local: PhantomData,
+            },
             handler: self.handler,
             sender_data: self.sender_data.clone(),
             sender_handler: self.sender_handler,

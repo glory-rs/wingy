@@ -70,7 +70,9 @@ impl XdgToplevelIconManagerState {
         queue_handle: &QueueHandle<WingyState>,
     ) -> Result<Self, BindError> {
         let xdg_toplevel_icon_manager = globals.bind(queue_handle, 1..=1, GlobalData)?;
-        Ok(Self { xdg_toplevel_icon_manager })
+        Ok(Self {
+            xdg_toplevel_icon_manager,
+        })
     }
 
     pub fn global(&self) -> &XdgToplevelIconManagerV1 {

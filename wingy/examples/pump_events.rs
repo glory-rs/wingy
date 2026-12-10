@@ -59,7 +59,7 @@ fn main() -> std::process::ExitCode {
                 WindowEvent::RedrawRequested => {
                     fill::fill(surface);
                     surface.window().request_redraw();
-                },
+                }
                 _ => (),
             }
         }

@@ -1,23 +1,21 @@
 //! A non-displayed UIKit text store supplies UIKit's opaque position/range and
 //! tokenizer implementations. It is owned by one WingyView on the main thread;
 //! it is never installed in the view tree or made first responder.
-use crate::text_input_model::{byte_to_utf16, selected_bytes};
-use objc2::{
-    MainThreadMarker,
-    rc::{Retained, Weak},
-    runtime::ProtocolObject,
-};
+use std::cell::{Cell, RefCell};
+
+use objc2::MainThreadMarker;
+use objc2::rc::{Retained, Weak};
+use objc2::runtime::ProtocolObject;
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSRange, NSString};
 use objc2_ui_kit::{
     UIKeyboardType, UITextAutocapitalizationType, UITextAutocorrectionType, UITextInput,
     UITextInputDelegate, UITextInputTraits, UITextSpellCheckingType, UITextView,
 };
-use std::cell::{Cell, RefCell};
-use wingy_core::{
-    event::Ime,
-    window::{ImePurpose, ImeRequestData},
-};
+use wingy_core::event::Ime;
+use wingy_core::window::{ImePurpose, ImeRequestData};
+
+use crate::text_input_model::{byte_to_utf16, selected_bytes};
 
 pub(crate) struct TextInput {
     pub(crate) backing: Retained<UITextView>,
@@ -45,8 +43,12 @@ impl TextInput {
         let Some(range) = self.backing.selectedTextRange() else {
             return NSRange::new(0, 0);
         };
-        let start = self.backing.offsetFromPosition_toPosition(&begin, &range.start());
-        let end = self.backing.offsetFromPosition_toPosition(&begin, &range.end());
+        let start = self
+            .backing
+            .offsetFromPosition_toPosition(&begin, &range.start());
+        let end = self
+            .backing
+            .offsetFromPosition_toPosition(&begin, &range.end());
         match (usize::try_from(start), usize::try_from(end)) {
             (Ok(start), Ok(end)) if start <= end => NSRange::new(start, end - start),
             _ => NSRange::new(0, 0),
@@ -56,7 +58,10 @@ impl TextInput {
         let begin = self.backing.beginningOfDocument();
         let (Ok(start), Some(end)) = (
             isize::try_from(range.location),
-            range.location.checked_add(range.length).and_then(|v| isize::try_from(v).ok()),
+            range
+                .location
+                .checked_add(range.length)
+                .and_then(|v| isize::try_from(v).ok()),
         ) else {
             return;
         };
@@ -138,14 +143,18 @@ impl TextInput {
         let Some(marked) = self.backing.markedTextRange() else {
             return Ime::Preedit(String::new(), Some((0, 0)));
         };
-        let text =
-            self.backing.textInRange(&marked).map(|text| text.to_string()).unwrap_or_default();
+        let text = self
+            .backing
+            .textInRange(&marked)
+            .map(|text| text.to_string())
+            .unwrap_or_default();
         let start = self
             .backing
             .offsetFromPosition_toPosition(&self.backing.beginningOfDocument(), &marked.start());
         let selection = self.selection();
-        let relative =
-            usize::try_from(start).ok().and_then(|start| selection.location.checked_sub(start));
+        let relative = usize::try_from(start)
+            .ok()
+            .and_then(|start| selection.location.checked_sub(start));
         let cursor = relative.and_then(|start| selected_bytes(&text, start, selection.length));
         Ime::Preedit(text, cursor)
     }

@@ -98,7 +98,8 @@ impl Window {
     }
 
     pub(crate) fn set_prevent_default(&self, prevent_default: bool) {
-        self.inner.dispatch(move |inner| inner.canvas.prevent_default.set(prevent_default))
+        self.inner
+            .dispatch(move |inner| inner.canvas.prevent_default.set(prevent_default))
     }
 
     pub(crate) fn is_cursor_lock_raw(&self) -> bool {
@@ -122,7 +123,8 @@ impl RootWindow for Window {
     }
 
     fn request_redraw(&self) {
-        self.inner.dispatch(|inner| inner.canvas.request_animation_frame())
+        self.inner
+            .dispatch(|inner| inner.canvas.request_animation_frame())
     }
 
     fn pre_present_notify(&self) {}
@@ -137,7 +139,9 @@ impl RootWindow for Window {
     }
 
     fn outer_position(&self) -> Result<PhysicalPosition<i32>, RequestError> {
-        Ok(self.inner.queue(|inner| inner.canvas.position().to_physical(inner.scale_factor())))
+        Ok(self
+            .inner
+            .queue(|inner| inner.canvas.position().to_physical(inner.scale_factor())))
     }
 
     fn set_outer_position(&self, position: Position) {
@@ -235,7 +239,8 @@ impl RootWindow for Window {
     }
 
     fn set_title(&self, title: &str) {
-        self.inner.queue(|inner| inner.canvas.set_attribute("alt", title))
+        self.inner
+            .queue(|inner| inner.canvas.set_attribute("alt", title))
     }
 
     fn set_transparent(&self, _: bool) {}
@@ -294,7 +299,11 @@ impl RootWindow for Window {
 
     fn fullscreen(&self) -> Option<Fullscreen> {
         self.inner.queue(|inner| {
-            if inner.canvas.is_fullscreen() { Some(Fullscreen::Borderless(None)) } else { None }
+            if inner.canvas.is_fullscreen() {
+                Some(Fullscreen::Borderless(None))
+            } else {
+                None
+            }
         })
     }
 
@@ -340,8 +349,13 @@ impl RootWindow for Window {
 
     fn theme(&self) -> Option<Theme> {
         self.inner.queue(|inner| {
-            backend::is_dark_mode(&inner.window)
-                .map(|is_dark_mode| if is_dark_mode { Theme::Dark } else { Theme::Light })
+            backend::is_dark_mode(&inner.window).map(|is_dark_mode| {
+                if is_dark_mode {
+                    Theme::Dark
+                } else {
+                    Theme::Light
+                }
+            })
         })
     }
 
@@ -352,7 +366,8 @@ impl RootWindow for Window {
     }
 
     fn set_cursor(&self, cursor: Cursor) {
-        self.inner.dispatch(move |inner| inner.canvas.cursor.set_cursor(cursor))
+        self.inner
+            .dispatch(move |inner| inner.canvas.cursor.set_cursor(cursor))
     }
 
     fn set_cursor_position(&self, _: Position) -> Result<(), RequestError> {
@@ -369,8 +384,10 @@ impl RootWindow for Window {
                     inner.canvas.raw(),
                 ),
                 CursorGrabMode::Confined => {
-                    return Err(NotSupportedError::new("confined cursor mode is not supported"));
-                },
+                    return Err(NotSupportedError::new(
+                        "confined cursor mode is not supported",
+                    ));
+                }
             }
 
             Ok(())
@@ -378,7 +395,8 @@ impl RootWindow for Window {
     }
 
     fn set_cursor_visible(&self, visible: bool) {
-        self.inner.dispatch(move |inner| inner.canvas.cursor.set_cursor_visible(visible))
+        self.inner
+            .dispatch(move |inner| inner.canvas.cursor.set_cursor_visible(visible))
     }
 
     fn drag_window(&self) -> Result<(), RequestError> {
@@ -396,7 +414,11 @@ impl RootWindow for Window {
     }
 
     fn current_monitor(&self) -> Option<CoremMonitorHandle> {
-        Some(self.inner.queue(|inner| inner.monitor.current_monitor()).into())
+        Some(
+            self.inner
+                .queue(|inner| inner.monitor.current_monitor())
+                .into(),
+        )
     }
 
     fn available_monitors(&self) -> Box<dyn Iterator<Item = CoremMonitorHandle>> {
@@ -409,7 +431,9 @@ impl RootWindow for Window {
     }
 
     fn primary_monitor(&self) -> Option<CoremMonitorHandle> {
-        self.inner.queue(|inner| inner.monitor.primary_monitor()).map(CoremMonitorHandle::from)
+        self.inner
+            .queue(|inner| inner.monitor.primary_monitor())
+            .map(CoremMonitorHandle::from)
     }
 
     fn rwh_06_display_handle(&self) -> &dyn rwh_06::HasDisplayHandle {

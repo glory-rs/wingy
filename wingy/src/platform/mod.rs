@@ -38,7 +38,13 @@ pub use wingy_win32 as windows;
 #[cfg(x11_platform)]
 pub use wingy_x11 as x11;
 
-#[cfg(any(windows_platform, macos_platform, x11_platform, wayland_platform, docsrs))]
+#[cfg(any(
+    windows_platform,
+    macos_platform,
+    x11_platform,
+    wayland_platform,
+    docsrs
+))]
 pub mod scancode;
 #[cfg(any(x11_platform, wayland_platform, docsrs))]
 pub mod startup_notify;

@@ -60,7 +60,10 @@ impl Handles {
     }
 
     pub(crate) fn push_window_event(&self, event: WindowEvent, id: WindowId) {
-        self.window_events_sink.lock().unwrap().push_window_event(event, id);
+        self.window_events_sink
+            .lock()
+            .unwrap()
+            .push_window_event(event, id);
         self.event_loop_awakener.ping();
     }
 
@@ -85,7 +88,7 @@ impl Handles {
             None => {
                 warn!("`request_user_attention` isn't supported");
                 return;
-            },
+            }
         };
 
         // Urgency is only removed by the compositor and there's no need to raise urgency when it

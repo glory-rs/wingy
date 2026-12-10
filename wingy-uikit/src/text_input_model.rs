@@ -14,10 +14,14 @@ pub(crate) fn utf16_to_byte(text: &str, offset: usize) -> Option<usize> {
     (units == offset).then_some(text.len())
 }
 pub(crate) fn byte_to_utf16(text: &str, offset: usize) -> Option<usize> {
-    text.get(..offset).map(|prefix| prefix.encode_utf16().count())
+    text.get(..offset)
+        .map(|prefix| prefix.encode_utf16().count())
 }
 pub(crate) fn selected_bytes(text: &str, start: usize, length: usize) -> Option<(usize, usize)> {
-    Some((utf16_to_byte(text, start)?, utf16_to_byte(text, start.checked_add(length)?)?))
+    Some((
+        utf16_to_byte(text, start)?,
+        utf16_to_byte(text, start.checked_add(length)?)?,
+    ))
 }
 #[cfg(test)]
 mod tests {

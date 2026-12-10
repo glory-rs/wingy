@@ -18,7 +18,9 @@ type SendEvent = extern "C-unwind" fn(&NSApplication, Sel, &NSEvent);
 
 static ORIGINAL: MainThreadBound<Cell<Option<SendEvent>>> = {
     // SAFETY: Creating in a `const` context, where there is no concept of the main thread.
-    MainThreadBound::new(Cell::new(None), unsafe { MainThreadMarker::new_unchecked() })
+    MainThreadBound::new(Cell::new(None), unsafe {
+        MainThreadMarker::new_unchecked()
+    })
 };
 
 extern "C-unwind" fn send_event(app: &NSApplication, sel: Sel, event: &NSEvent) {
@@ -49,7 +51,10 @@ extern "C-unwind" fn send_event(app: &NSApplication, sel: Sel, event: &NSEvent) 
     let app_state = AppState::get(mtm);
     maybe_dispatch_device_event(&app_state, event);
 
-    let original = ORIGINAL.get(mtm).get().expect("no existing sendEvent: handler set");
+    let original = ORIGINAL
+        .get(mtm)
+        .get()
+        .expect("no existing sendEvent: handler set");
     original(app, sel, event)
 }
 
@@ -73,8 +78,9 @@ pub(crate) fn override_send_event(global_app: &NSApplication) {
     let mtm = MainThreadMarker::from(global_app);
     let class = global_app.class();
 
-    let method =
-        class.instance_method(sel!(sendEvent:)).expect("NSApplication must have sendEvent: method");
+    let method = class
+        .instance_method(sel!(sendEvent:))
+        .expect("NSApplication must have sendEvent: method");
 
     // SAFETY: Converting our `sendEvent:` implementation to an IMP.
     let overridden = unsafe { mem::transmute::<SendEvent, Imp>(send_event) };
@@ -116,31 +122,39 @@ fn maybe_dispatch_device_event(app_state: &Rc<AppState>, event: &NSEvent) {
                     app.device_event(
                         event_loop,
                         None,
-                        DeviceEvent::PointerMotion { delta: (delta_x, delta_y) },
+                        DeviceEvent::PointerMotion {
+                            delta: (delta_x, delta_y),
+                        },
                     );
                 });
             }
-        },
+        }
         NSEventType::LeftMouseDown | NSEventType::RightMouseDown | NSEventType::OtherMouseDown => {
             let button = event.buttonNumber() as u32;
             app_state.maybe_queue_with_handler(move |app, event_loop| {
                 app.device_event(
                     event_loop,
                     None,
-                    DeviceEvent::Button { button, state: ElementState::Pressed },
+                    DeviceEvent::Button {
+                        button,
+                        state: ElementState::Pressed,
+                    },
                 );
             });
-        },
+        }
         NSEventType::LeftMouseUp | NSEventType::RightMouseUp | NSEventType::OtherMouseUp => {
             let button = event.buttonNumber() as u32;
             app_state.maybe_queue_with_handler(move |app, event_loop| {
                 app.device_event(
                     event_loop,
                     None,
-                    DeviceEvent::Button { button, state: ElementState::Released },
+                    DeviceEvent::Button {
+                        button,
+                        state: ElementState::Released,
+                    },
                 );
             });
-        },
+        }
         _ => (),
     }
 }
@@ -157,7 +171,9 @@ mod tests {
     #[test]
     fn test_override() {
         // FIXME(madsmtm): Ensure this always runs (maybe use cargo-nextest or `--test-threads=1`?)
-        let Some(mtm) = MainThreadMarker::new() else { return };
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
 
         // Create a new application, without making it the shared application.
         let app = NSApplication::new(mtm);
@@ -172,7 +188,9 @@ mod tests {
 
     #[test]
     fn test_custom_class() {
-        let Some(_mtm) = MainThreadMarker::new() else { return };
+        let Some(_mtm) = MainThreadMarker::new() else {
+            return;
+        };
 
         define_class!(
             #[unsafe(super(NSApplication, NSResponder, NSObject))]

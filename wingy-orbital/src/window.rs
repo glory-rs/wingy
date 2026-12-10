@@ -89,11 +89,11 @@ impl Window {
         match attrs.window_level {
             window::WindowLevel::AlwaysOnBottom => {
                 flag_str.push(ORBITAL_FLAG_BACK);
-            },
-            window::WindowLevel::Normal => {},
+            }
+            window::WindowLevel::Normal => {}
             window::WindowLevel::AlwaysOnTop => {
                 flag_str.push(ORBITAL_FLAG_FRONT);
-            },
+            }
         }
 
         // TODO: window_icon
@@ -110,7 +110,9 @@ impl Window {
         .map_err(|e| os_error!(e))?;
 
         // Add to event socket.
-        el.event_socket.subscribe(window.fd(), EventSource::Orbital, EventFlags::READ).unwrap();
+        el.event_socket
+            .subscribe(window.fd(), EventSource::Orbital, EventFlags::READ)
+            .unwrap();
 
         let window_socket = Arc::new(window);
 
@@ -132,7 +134,10 @@ impl Window {
 
     fn get_flag(&self, flag: char) -> Result<bool, RequestError> {
         let mut buf: [u8; 4096] = [0; 4096];
-        let path = self.window_socket.fpath(&mut buf).map_err(|err| os_error!(format!("{err}")))?;
+        let path = self
+            .window_socket
+            .fpath(&mut buf)
+            .map_err(|err| os_error!(format!("{err}")))?;
         let properties = WindowProperties::new(path);
         Ok(properties.flags.contains(flag))
     }
@@ -155,7 +160,9 @@ impl Window {
 
     #[inline]
     fn raw_display_handle_rwh_06(&self) -> Result<rwh_06::RawDisplayHandle, rwh_06::HandleError> {
-        Ok(rwh_06::RawDisplayHandle::Orbital(rwh_06::OrbitalDisplayHandle::new()))
+        Ok(rwh_06::RawDisplayHandle::Orbital(
+            rwh_06::OrbitalDisplayHandle::new(),
+        ))
     }
 }
 
@@ -220,7 +227,10 @@ impl CoreWindow for Window {
     #[inline]
     fn outer_position(&self) -> Result<PhysicalPosition<i32>, RequestError> {
         let mut buf: [u8; 4096] = [0; 4096];
-        let path = self.window_socket.fpath(&mut buf).expect("failed to read properties");
+        let path = self
+            .window_socket
+            .fpath(&mut buf)
+            .expect("failed to read properties");
         let properties = WindowProperties::new(path);
         Ok((properties.x, properties.y).into())
     }
@@ -229,13 +239,18 @@ impl CoreWindow for Window {
     fn set_outer_position(&self, position: Position) {
         // TODO: adjust for window decorations
         let (x, y): (i32, i32) = position.to_physical::<i32>(self.scale_factor()).into();
-        self.window_socket.write(format!("P,{x},{y}").as_bytes()).expect("failed to set position");
+        self.window_socket
+            .write(format!("P,{x},{y}").as_bytes())
+            .expect("failed to set position");
     }
 
     #[inline]
     fn surface_size(&self) -> PhysicalSize<u32> {
         let mut buf: [u8; 4096] = [0; 4096];
-        let path = self.window_socket.fpath(&mut buf).expect("failed to read properties");
+        let path = self
+            .window_socket
+            .fpath(&mut buf)
+            .expect("failed to read properties");
         let properties = WindowProperties::new(path);
         (properties.w, properties.h).into()
     }
@@ -243,7 +258,9 @@ impl CoreWindow for Window {
     #[inline]
     fn request_surface_size(&self, size: Size) -> Option<PhysicalSize<u32>> {
         let (w, h): (u32, u32) = size.to_physical::<u32>(self.scale_factor()).into();
-        self.window_socket.write(format!("S,{w},{h}").as_bytes()).expect("failed to set size");
+        self.window_socket
+            .write(format!("S,{w},{h}").as_bytes())
+            .expect("failed to set size");
         None
     }
 
@@ -266,14 +283,19 @@ impl CoreWindow for Window {
     #[inline]
     fn title(&self) -> String {
         let mut buf: [u8; 4096] = [0; 4096];
-        let path = self.window_socket.fpath(&mut buf).expect("failed to read properties");
+        let path = self
+            .window_socket
+            .fpath(&mut buf)
+            .expect("failed to read properties");
         let properties = WindowProperties::new(path);
         properties.title.to_string()
     }
 
     #[inline]
     fn set_title(&self, title: &str) {
-        self.window_socket.write(format!("T,{title}").as_bytes()).expect("failed to set title");
+        self.window_socket
+            .write(format!("T,{title}").as_bytes())
+            .expect("failed to set title");
     }
 
     #[inline]
@@ -334,14 +356,14 @@ impl CoreWindow for Window {
         match fullscreen {
             Some(Fullscreen::Exclusive(..)) => {
                 // TODO: exclusive fullscreen not supported on orbital
-            },
+            }
             Some(Fullscreen::Borderless(_monitor)) => {
                 // TODO: monitor selection not supported on orbital
                 let _ = self.set_flag(ORBITAL_FLAG_FULLSCREEN, true);
-            },
+            }
             None => {
                 let _ = self.set_flag(ORBITAL_FLAG_FULLSCREEN, false);
-            },
+            }
             Some(_) => (),
         }
     }
@@ -370,14 +392,14 @@ impl CoreWindow for Window {
         match level {
             window::WindowLevel::AlwaysOnBottom => {
                 let _ = self.set_flag(ORBITAL_FLAG_BACK, true);
-            },
+            }
             window::WindowLevel::Normal => {
                 let _ = self.set_flag(ORBITAL_FLAG_BACK, false);
                 let _ = self.set_flag(ORBITAL_FLAG_FRONT, false);
-            },
+            }
             window::WindowLevel::AlwaysOnTop => {
                 let _ = self.set_flag(ORBITAL_FLAG_FRONT, true);
-            },
+            }
         }
     }
 
@@ -420,12 +442,16 @@ impl CoreWindow for Window {
 
     #[inline]
     fn set_cursor_visible(&self, visible: bool) {
-        let _ = self.window_socket.write(format!("M,C,{}", if visible { 1 } else { 0 }).as_bytes());
+        let _ = self
+            .window_socket
+            .write(format!("M,C,{}", if visible { 1 } else { 0 }).as_bytes());
     }
 
     #[inline]
     fn drag_window(&self) -> Result<(), RequestError> {
-        self.window_socket.write(b"D").map_err(|err| os_error!(format!("{err}")))?;
+        self.window_socket
+            .write(b"D")
+            .map_err(|err| os_error!(format!("{err}")))?;
         Ok(())
     }
 

@@ -126,7 +126,12 @@ impl Window {
     // relative to the screen. Therefore we have to translate it from the parent
     // coordinate system to the display coordinate system
     fn translate_outer_position(&self, position: Position) -> PhysicalPosition<i32> {
-        translate_outer_position(self.hwnd(), &self.window_state, position, self.scale_factor())
+        translate_outer_position(
+            self.hwnd(),
+            &self.window_state,
+            position,
+            self.scale_factor(),
+        )
     }
 
     // Inverse of `translate_outer_position`: if the window is anchored the position is
@@ -137,7 +142,10 @@ impl Window {
         &self,
         position: PhysicalPosition<i32>,
     ) -> PhysicalPosition<i32> {
-        let mut point = POINT { x: position.x, y: position.y };
+        let mut point = POINT {
+            x: position.x,
+            y: position.y,
+        };
 
         let window_flags = self.window_state_lock().window_flags;
         if window_flags.contains(WindowFlags::ANCHORED)
@@ -208,7 +216,9 @@ impl Window {
     pub fn raw_display_handle_rwh_06(
         &self,
     ) -> Result<rwh_06::RawDisplayHandle, rwh_06::HandleError> {
-        Ok(rwh_06::RawDisplayHandle::Windows(rwh_06::WindowsDisplayHandle::new()))
+        Ok(rwh_06::RawDisplayHandle::Windows(
+            rwh_06::WindowsDisplayHandle::new(),
+        ))
     }
 
     pub fn set_enable(&self, enabled: bool) {
@@ -269,13 +279,21 @@ impl Window {
                 unsafe { GetCursorPos(&mut pos) };
                 pos
             };
-            let points = POINTS { x: points.x as i16, y: points.y as i16 };
+            let points = POINTS {
+                x: points.x as i16,
+                y: points.y as i16,
+            };
 
             // ReleaseCapture needs to execute on the main thread
             unsafe { ReleaseCapture() };
 
             unsafe {
-                PostMessageW(window.hwnd(), WM_NCLBUTTONDOWN, wparam, &points as *const _ as LPARAM)
+                PostMessageW(
+                    window.hwnd(),
+                    WM_NCLBUTTONDOWN,
+                    wparam,
+                    &points as *const _ as LPARAM,
+                )
             };
         });
     }
@@ -411,7 +429,7 @@ impl Window {
                 Err(err) => {
                     warn!("{}", err);
                     return;
-                },
+                }
             };
             new_icon = Icon(Arc::new(icon));
         }
@@ -632,7 +650,8 @@ impl CoreWindow for Window {
     fn surface_resize_increments(&self) -> Option<PhysicalSize<u32>> {
         let w = self.window_state_lock();
         let scale_factor = w.scale_factor;
-        w.surface_resize_increments.map(|size| size.to_physical(scale_factor))
+        w.surface_resize_increments
+            .map(|size| size.to_physical(scale_factor))
     }
 
     fn set_surface_resize_increments(&self, increments: Option<Size>) {
@@ -663,9 +682,18 @@ impl CoreWindow for Window {
         self.thread_executor.execute_in_thread(move || {
             let _ = &window;
             WindowState::set_window_flags(window_state.lock().unwrap(), window.hwnd(), |f| {
-                f.set(WindowFlags::MINIMIZABLE, buttons.contains(WindowButtons::MINIMIZE));
-                f.set(WindowFlags::MAXIMIZABLE, buttons.contains(WindowButtons::MAXIMIZE));
-                f.set(WindowFlags::CLOSABLE, buttons.contains(WindowButtons::CLOSE))
+                f.set(
+                    WindowFlags::MINIMIZABLE,
+                    buttons.contains(WindowButtons::MINIMIZE),
+                );
+                f.set(
+                    WindowFlags::MAXIMIZABLE,
+                    buttons.contains(WindowButtons::MAXIMIZE),
+                );
+                f.set(
+                    WindowFlags::CLOSABLE,
+                    buttons.contains(WindowButtons::CLOSE),
+                )
             });
         });
     }
@@ -693,7 +721,7 @@ impl CoreWindow for Window {
                     let cursor = LoadCursorW(ptr::null_mut(), util::to_windows_cursor(icon));
                     SetCursor(cursor);
                 });
-            },
+            }
             Cursor::Custom(cursor) => {
                 let cursor = match cursor.cast_ref::<WinCursor>() {
                     Some(cursor) => cursor,
@@ -705,7 +733,7 @@ impl CoreWindow for Window {
                 self.thread_executor.execute_in_thread(move || unsafe {
                     SetCursor(handle.as_raw_handle());
                 });
-            },
+            }
         }
     }
 
@@ -875,8 +903,8 @@ impl CoreWindow for Window {
                 if monitor.native_id() == monitor::current_monitor(window.hwnd()).native_id() =>
             {
                 return;
-            },
-            _ => {},
+            }
+            _ => {}
         }
 
         window_state_lock.fullscreen.clone_from(&fullscreen);
@@ -889,11 +917,13 @@ impl CoreWindow for Window {
             match (&old_fullscreen, &fullscreen) {
                 (_, Some(Fullscreen::Exclusive(monitor, video_mode))) => {
                     let monitor = monitor.cast_ref::<MonitorHandle>().unwrap();
-                    let video_mode =
-                        match monitor.video_mode_handles().find(|mode| &mode.mode == video_mode) {
-                            Some(monitor) => monitor,
-                            None => return,
-                        };
+                    let video_mode = match monitor
+                        .video_mode_handles()
+                        .find(|mode| &mode.mode == video_mode)
+                    {
+                        Some(monitor) => monitor,
+                        None => return,
+                    };
                     let monitor_info = monitor::get_monitor_info(monitor.native_id() as _).unwrap();
 
                     let res = unsafe {
@@ -911,7 +941,7 @@ impl CoreWindow for Window {
                     debug_assert!(res != DISP_CHANGE_BADPARAM);
                     debug_assert!(res != DISP_CHANGE_FAILED);
                     assert_eq!(res, DISP_CHANGE_SUCCESSFUL);
-                },
+                }
                 (Some(Fullscreen::Exclusive(..)), _) => {
                     let res = unsafe {
                         ChangeDisplaySettingsExW(
@@ -928,7 +958,7 @@ impl CoreWindow for Window {
                     debug_assert!(res != DISP_CHANGE_BADPARAM);
                     debug_assert!(res != DISP_CHANGE_FAILED);
                     assert_eq!(res, DISP_CHANGE_SUCCESSFUL);
-                },
+                }
                 _ => (),
             }
 
@@ -982,7 +1012,7 @@ impl CoreWindow for Window {
                         Fullscreen::Exclusive(monitor, _)
                         | Fullscreen::Borderless(Some(monitor)) => {
                             Some(Cow::Borrowed(monitor.cast_ref::<MonitorHandle>().unwrap()))
-                        },
+                        }
                         _ => None,
                     };
 
@@ -1004,7 +1034,7 @@ impl CoreWindow for Window {
                         );
                         InvalidateRgn(window.hwnd(), ptr::null_mut(), false.into());
                     }
-                },
+                }
                 None => {
                     let mut window_state_lock = window_state.lock().unwrap();
                     if let Some(SavedWindow { placement }) = window_state_lock.saved_window.take() {
@@ -1014,7 +1044,7 @@ impl CoreWindow for Window {
                             InvalidateRgn(window.hwnd(), ptr::null_mut(), false.into());
                         }
                     }
-                },
+                }
             }
         });
     }
@@ -1033,7 +1063,9 @@ impl CoreWindow for Window {
 
     fn is_decorated(&self) -> bool {
         let window_state = self.window_state_lock();
-        window_state.window_flags.contains(WindowFlags::MARKER_DECORATIONS)
+        window_state
+            .window_flags
+            .contains(WindowFlags::MARKER_DECORATIONS)
     }
 
     fn set_window_level(&self, level: WindowLevel) {
@@ -1043,14 +1075,22 @@ impl CoreWindow for Window {
         self.thread_executor.execute_in_thread(move || {
             let _ = &window;
             WindowState::set_window_flags(window_state.lock().unwrap(), window.hwnd(), |f| {
-                f.set(WindowFlags::ALWAYS_ON_TOP, level == WindowLevel::AlwaysOnTop);
-                f.set(WindowFlags::ALWAYS_ON_BOTTOM, level == WindowLevel::AlwaysOnBottom);
+                f.set(
+                    WindowFlags::ALWAYS_ON_TOP,
+                    level == WindowLevel::AlwaysOnTop,
+                );
+                f.set(
+                    WindowFlags::ALWAYS_ON_BOTTOM,
+                    level == WindowLevel::AlwaysOnBottom,
+                );
             });
         });
     }
 
     fn current_monitor(&self) -> Option<CoreMonitorHandle> {
-        Some(CoreMonitorHandle(Arc::new(monitor::current_monitor(self.hwnd()))))
+        Some(CoreMonitorHandle(Arc::new(monitor::current_monitor(
+            self.hwnd(),
+        ))))
     }
 
     fn available_monitors(&self) -> Box<dyn Iterator<Item = CoreMonitorHandle>> {
@@ -1099,7 +1139,7 @@ impl CoreWindow for Window {
                     state.ime_capabilities = Some(capabilities);
                     ImeContext::set_ime_allowed(hwnd, true);
                     (capabilities, enable.request_data())
-                },
+                }
                 ImeRequest::Update(request_data) => {
                     if let Some(capabilities) = state.ime_capabilities {
                         (capabilities, request_data)
@@ -1107,12 +1147,12 @@ impl CoreWindow for Window {
                         warn!("ime update without IME enabled.");
                         return;
                     }
-                },
+                }
                 ImeRequest::Disable => {
                     state.ime_capabilities = None;
                     ImeContext::set_ime_allowed(window.hwnd(), false);
                     return;
-                },
+                }
                 _ => return,
             };
 
@@ -1197,7 +1237,11 @@ impl CoreWindow for Window {
         unsafe {
             SetWindowDisplayAffinity(
                 self.hwnd(),
-                if protected { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE },
+                if protected {
+                    WDA_EXCLUDEFROMCAPTURE
+                } else {
+                    WDA_NONE
+                },
             )
         };
     }
@@ -1235,7 +1279,10 @@ fn outer_size_of(hwnd: HWND) -> PhysicalSize<u32> {
     util::WindowArea::Outer
         .get_rect(hwnd)
         .map(|rect| {
-            PhysicalSize::new((rect.right - rect.left) as u32, (rect.bottom - rect.top) as u32)
+            PhysicalSize::new(
+                (rect.right - rect.left) as u32,
+                (rect.bottom - rect.top) as u32,
+            )
         })
         .unwrap()
 }
@@ -1244,7 +1291,10 @@ fn surface_size_of(hwnd: HWND) -> PhysicalSize<u32> {
     util::WindowArea::Inner
         .get_rect(hwnd)
         .map(|rect| {
-            PhysicalSize::new((rect.right - rect.left) as u32, (rect.bottom - rect.top) as u32)
+            PhysicalSize::new(
+                (rect.right - rect.left) as u32,
+                (rect.bottom - rect.top) as u32,
+            )
         })
         .unwrap()
 }
@@ -1260,7 +1310,10 @@ fn translate_outer_position(
     scale_factor: f64,
 ) -> PhysicalPosition<i32> {
     let position = position.to_physical::<i32>(scale_factor);
-    let mut point = POINT { x: position.x, y: position.y };
+    let mut point = POINT {
+        x: position.x,
+        y: position.y,
+    };
 
     let window_flags = window_state.lock().unwrap().window_flags;
     if window_flags.contains(WindowFlags::ANCHORED) && !window_flags.contains(WindowFlags::CHILD) {
@@ -1324,8 +1377,12 @@ fn compute_anchored_placement(
     let current_outer_size = outer_size_of(hwnd).to_logical::<f64>(scale_factor);
     let current_size = surface_size_of(hwnd).to_logical::<f64>(scale_factor);
 
-    let (origin, outer_size) =
-        place_window(positioner, scale_factor, current_outer_size, (clip_position, clip_size));
+    let (origin, outer_size) = place_window(
+        positioner,
+        scale_factor,
+        current_outer_size,
+        (clip_position, clip_size),
+    );
 
     // The window's non-client insets (title bar, borders, ...), assumed constant regardless of
     // the window's size, to translate `outer_size` back into a surface size.
@@ -1457,7 +1514,10 @@ impl InitData<'_> {
             let handler_interface_ptr =
                 unsafe { file_drop_handler.interface_unchecked_mut() as *mut _ as *mut c_void };
 
-            assert_eq!(unsafe { RegisterDragDrop(win.window.hwnd(), handler_interface_ptr) }, S_OK);
+            assert_eq!(
+                unsafe { RegisterDragDrop(win.window.hwnd(), handler_interface_ptr) },
+                S_OK
+            );
             Some(file_drop_handler)
         } else {
             None
@@ -1509,7 +1569,10 @@ impl InitData<'_> {
             };
             let hr = unsafe { DwmEnableBlurBehindWindow(win.hwnd(), &bb) };
             if hr < 0 {
-                warn!("Setting transparent window is failed. HRESULT Code: 0x{:X}", hr);
+                warn!(
+                    "Setting transparent window is failed. HRESULT Code: 0x{:X}",
+                    hr
+                );
             }
             unsafe { DeleteObject(region) };
         }
@@ -1533,12 +1596,15 @@ impl InitData<'_> {
 
         win.set_enabled_buttons(attributes.enabled_buttons);
 
-        let size = attributes.surface_size.unwrap_or_else(|| PhysicalSize::new(800, 600).into());
+        let size = attributes
+            .surface_size
+            .unwrap_or_else(|| PhysicalSize::new(800, 600).into());
         let max_size = attributes
             .max_surface_size
             .unwrap_or_else(|| PhysicalSize::new(f64::MAX, f64::MAX).into());
-        let min_size =
-            attributes.min_surface_size.unwrap_or_else(|| PhysicalSize::new(0, 0).into());
+        let min_size = attributes
+            .min_surface_size
+            .unwrap_or_else(|| PhysicalSize::new(0, 0).into());
         let clamped_size = Size::clamp(size, min_size, max_size, win.scale_factor());
         let _ = win.request_surface_size(clamped_size);
 
@@ -1598,12 +1664,22 @@ unsafe fn init(
     window_flags.set(WindowFlags::MARKER_DECORATIONS, attributes.decorations);
     window_flags.set(WindowFlags::POPUP, is_popup);
     window_flags.set(WindowFlags::ANCHORED, anchored);
-    window_flags.set(WindowFlags::MARKER_UNDECORATED_SHADOW, win_attributes.decoration_shadow);
-    window_flags
-        .set(WindowFlags::ALWAYS_ON_TOP, attributes.window_level == WindowLevel::AlwaysOnTop);
-    window_flags
-        .set(WindowFlags::ALWAYS_ON_BOTTOM, attributes.window_level == WindowLevel::AlwaysOnBottom);
-    window_flags.set(WindowFlags::NO_BACK_BUFFER, win_attributes.no_redirection_bitmap);
+    window_flags.set(
+        WindowFlags::MARKER_UNDECORATED_SHADOW,
+        win_attributes.decoration_shadow,
+    );
+    window_flags.set(
+        WindowFlags::ALWAYS_ON_TOP,
+        attributes.window_level == WindowLevel::AlwaysOnTop,
+    );
+    window_flags.set(
+        WindowFlags::ALWAYS_ON_BOTTOM,
+        attributes.window_level == WindowLevel::AlwaysOnBottom,
+    );
+    window_flags.set(
+        WindowFlags::NO_BACK_BUFFER,
+        win_attributes.no_redirection_bitmap,
+    );
     window_flags.set(WindowFlags::MARKER_ACTIVATE, attributes.active);
     window_flags.set(WindowFlags::TRANSPARENT, attributes.transparent);
     // WindowFlags::VISIBLE and MAXIMIZED are set down below after the window has been configured.
@@ -1619,11 +1695,11 @@ unsafe fn init(
         Some(parent) => {
             window_flags.set(WindowFlags::POPUP, true);
             Some(parent)
-        },
+        }
         None => {
             window_flags.set(WindowFlags::ON_TASKBAR, true);
             None
-        },
+        }
     };
 
     let parent = match attributes.parent_window() {
@@ -1635,20 +1711,26 @@ unsafe fn init(
                 warn!("Setting a menu on a child window is unsupported");
             }
             Some(handle.hwnd.get() as HWND)
-        },
+        }
         Some(raw) => unreachable!("Invalid raw window handle {raw:?} on Windows"),
         None => {
             if is_popup {
                 return Err(InvalidInput::new("Popup without a parent is not supported!").into());
             }
             fallback_parent()
-        },
+        }
     };
 
     let menu = win_attributes.menu;
     let fullscreen = attributes.fullscreen.clone();
     let maximized = attributes.maximized;
-    let mut initdata = InitData { runner, attributes, win_attributes, window_flags, window: None };
+    let mut initdata = InitData {
+        runner,
+        attributes,
+        win_attributes,
+        window_flags,
+        window: None,
+    };
 
     let (style, ex_style) = window_flags.to_window_styles();
     let handle = unsafe {
@@ -1857,7 +1939,13 @@ unsafe fn force_window_active(handle: HWND) {
     ];
 
     // Simulate a key press and release
-    unsafe { SendInput(inputs.len() as u32, inputs.as_ptr(), mem::size_of::<INPUT>() as i32) };
+    unsafe {
+        SendInput(
+            inputs.len() as u32,
+            inputs.as_ptr(),
+            mem::size_of::<INPUT>() as i32,
+        )
+    };
 
     unsafe { SetForegroundWindow(handle) };
 }

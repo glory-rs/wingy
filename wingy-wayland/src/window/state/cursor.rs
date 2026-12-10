@@ -25,7 +25,10 @@ pub(crate) struct GrabState {
 
 impl GrabState {
     pub(crate) fn new() -> Self {
-        Self { user_grab_mode: CursorGrabMode::None, current_grab_mode: CursorGrabMode::None }
+        Self {
+            user_grab_mode: CursorGrabMode::None,
+            current_grab_mode: CursorGrabMode::None,
+        }
     }
 }
 
@@ -74,7 +77,10 @@ impl WindowState {
         }
 
         self.apply_on_pointer(|pointer, _| {
-            if pointer.set_cursor(&self.handle.connection, cursor_icon).is_err() {
+            if pointer
+                .set_cursor(&self.handle.connection, cursor_icon)
+                .is_err()
+            {
                 warn!("Failed to set cursor to {:?}", cursor_icon);
             }
         })
@@ -87,7 +93,7 @@ impl WindowState {
             None => {
                 tracing::error!("unrecognized cursor passed to Wayland backend");
                 return;
-            },
+            }
         };
 
         let cursor = {
@@ -136,7 +142,9 @@ impl WindowState {
 
             let hotspot =
                 dpi::PhysicalPosition::new(cursor.hotspot_x, cursor.hotspot_y).to_logical(scale);
-            pointer.pointer().set_cursor(serial, Some(surface), hotspot.x, hotspot.y);
+            pointer
+                .pointer()
+                .set_cursor(serial, Some(surface), hotspot.x, hotspot.y);
         });
     }
 
@@ -166,9 +174,9 @@ impl WindowState {
             None if mode == CursorGrabMode::None => return Ok(()),
             None => {
                 return Err(
-                    NotSupportedError::new("zwp_pointer_constraints is not available").into()
+                    NotSupportedError::new("zwp_pointer_constraints is not available").into(),
                 );
-            },
+            }
         };
 
         let mut unset_old = false;
@@ -183,7 +191,7 @@ impl WindowState {
                     data.data().unlock_pointer();
                     unset_old = true;
                 });
-            },
+            }
         }
 
         // In case we haven't unset the old mode, it means that we don't have a cursor above
@@ -197,7 +205,8 @@ impl WindowState {
         match mode {
             CursorGrabMode::Locked => self.apply_on_pointer(|pointer, data| {
                 let pointer = pointer.pointer();
-                data.data().lock_pointer(pointer_constraints, surface, pointer, &self.queue_handle);
+                data.data()
+                    .lock_pointer(pointer_constraints, surface, pointer, &self.queue_handle);
                 set_mode = true;
             }),
             CursorGrabMode::Confined => self.apply_on_pointer(|pointer, data| {
@@ -213,7 +222,7 @@ impl WindowState {
             CursorGrabMode::None => {
                 // Current lock/confine was already removed.
                 set_mode = true;
-            },
+            }
         }
 
         // Replace the current grab mode after we've ensure that it got updated.
@@ -241,7 +250,8 @@ impl WindowState {
         }
 
         self.apply_on_pointer(|_, data| {
-            data.data().set_locked_cursor_position(position.x, position.y);
+            data.data()
+                .set_locked_cursor_position(position.x, position.y);
         });
 
         Ok(())
@@ -261,7 +271,9 @@ impl WindowState {
                 if let Some(latest_enter_serial) =
                     pointer.pointer().wingy_data().latest_enter_serial()
                 {
-                    pointer.pointer().set_cursor(latest_enter_serial, None, 0, 0);
+                    pointer
+                        .pointer()
+                        .set_cursor(latest_enter_serial, None, 0, 0);
                 }
             }
         }

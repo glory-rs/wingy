@@ -74,7 +74,9 @@ impl Window {
     pub(crate) fn raw_display_handle_rwh_06(
         &self,
     ) -> Result<rwh_06::RawDisplayHandle, rwh_06::HandleError> {
-        Ok(rwh_06::RawDisplayHandle::AppKit(rwh_06::AppKitDisplayHandle::new()))
+        Ok(rwh_06::RawDisplayHandle::AppKit(
+            rwh_06::AppKitDisplayHandle::new(),
+        ))
     }
 }
 
@@ -85,7 +87,8 @@ impl Drop for Window {
             self.set_fullscreen(None);
         }
 
-        self.window.get_on_main(|window| autoreleasepool(|_| window.close()))
+        self.window
+            .get_on_main(|window| autoreleasepool(|_| window.close()))
     }
 }
 
@@ -333,7 +336,9 @@ impl CoreWindow for Window {
 
     fn current_monitor(&self) -> Option<CoreMonitorHandle> {
         self.maybe_wait_on_main(|delegate| {
-            delegate.current_monitor().map(|monitor| CoreMonitorHandle(Arc::new(monitor)))
+            delegate
+                .current_monitor()
+                .map(|monitor| CoreMonitorHandle(Arc::new(monitor)))
         })
     }
 
@@ -350,7 +355,9 @@ impl CoreWindow for Window {
 
     fn primary_monitor(&self) -> Option<CoreMonitorHandle> {
         self.maybe_wait_on_main(|delegate| {
-            delegate.primary_monitor().map(|monitor| CoreMonitorHandle(Arc::new(monitor)))
+            delegate
+                .primary_monitor()
+                .map(|monitor| CoreMonitorHandle(Arc::new(monitor)))
         })
     }
 

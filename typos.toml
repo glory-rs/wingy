@@ -4,6 +4,8 @@ extend-ignore-identifiers-re = [
     "AttributeID.*Supress.*",
 ]
 extend-ignore-re = [
+    # The diagram ID is an opaque Draw.io identifier.
+    '3DDum1nDijUk3y7wIDRm',
     # Preserve these exact upstream vendor snippets during a repository-root scan.
     'Bytes::from\(b"abd"\.to_vec\(\)\)',
     's\.contains\("doub"\)',
@@ -11,14 +13,20 @@ extend-ignore-re = [
 ]
 
 [default.extend-identifiers]
+# The upstream XKB keysym includes this spelling.
+XF86_Calculater = "XF86_Calculater"
 # *sigh* this just isn't worth the cost of fixing
 AttributeIDSupressMenu = "AttributeIDSupressMenu"
 
 [default.extend-words]
+# Native mouse tracking constants and COM field names.
+tme = "tme"
+ptd = "ptd"
 # Don't correct the surname "Teh"
 teh = "teh"
 Hashi = "Hashi"
 consts = "consts"
 
 [files]
-extend-exclude = ["**/*.js", "**/*.css", "**/*.html", "examples/*/static/**/*.*"]
+ignore-hidden = false
+extend-exclude = [".git/**", "**/*.js", "**/*.css", "**/*.html", "examples/*/static/**/*.*"]

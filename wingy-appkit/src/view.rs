@@ -43,7 +43,10 @@ struct CursorState {
 
 impl Default for CursorState {
     fn default() -> Self {
-        Self { visible: true, cursor: default_cursor() }
+        Self {
+            visible: true,
+            cursor: default_cursor(),
+        }
     }
 }
 
@@ -199,7 +202,9 @@ define_class!(
         fn draw_rect(&self, _rect: NSRect) {
             let _entered = debug_span!("drawRect:").entered();
 
-            self.ivars().app_state.handle_redraw(window_id(&self.window()));
+            self.ivars()
+                .app_state
+                .handle_redraw(window_id(&self.window()));
 
             // This is a direct subclass of NSView, no need to call superclass' drawRect:
         }
@@ -274,15 +279,22 @@ define_class!(
             // TODO: Use _replacement_range, requires changing the event to report surrounding text.
             let _entered = debug_span!("setMarkedText:selectedRange:replacementRange:").entered();
 
-            let (marked_text, string) =
-                if let Some(string) = string.downcast_ref::<NSAttributedString>() {
-                    (NSMutableAttributedString::from_attributed_nsstring(string), string.string())
-                } else if let Some(string) = string.downcast_ref::<NSString>() {
-                    (NSMutableAttributedString::from_nsstring(string), string.copy())
-                } else {
-                    // This method is guaranteed to get either a `NSString` or a `NSAttributedString`.
-                    panic!("unexpected text {string:?}")
-                };
+            let (marked_text, string) = if let Some(string) =
+                string.downcast_ref::<NSAttributedString>()
+            {
+                (
+                    NSMutableAttributedString::from_attributed_nsstring(string),
+                    string.string(),
+                )
+            } else if let Some(string) = string.downcast_ref::<NSString>() {
+                (
+                    NSMutableAttributedString::from_nsstring(string),
+                    string.copy(),
+                )
+            } else {
+                // This method is guaranteed to get either a `NSString` or a `NSAttributedString`.
+                panic!("unexpected text {string:?}")
+            };
 
             // Update marked text.
             *self.ivars().marked_text.borrow_mut() = marked_text;
@@ -451,15 +463,17 @@ define_class!(
 
             // Send command action to user if they requested it.
             let window_id = window_id(&self.window());
-            self.ivars().app_state.maybe_queue_with_handler(move |app, event_loop| {
-                if let Some(handler) = app.macos_handler() {
-                    handler.standard_key_binding(
-                        event_loop,
-                        window_id,
-                        command.name().to_str().unwrap(),
-                    );
-                }
-            });
+            self.ivars()
+                .app_state
+                .maybe_queue_with_handler(move |app, event_loop| {
+                    if let Some(handler) = app.macos_handler() {
+                        handler.standard_key_binding(
+                            event_loop,
+                            window_id,
+                            command.name().to_str().unwrap(),
+                        );
+                    }
+                });
 
             // The documentation for `-[NSTextInputClient doCommandBySelector:]` clearly states that
             // we should not be forwarding this event up the responder chain, so no calling `super`
@@ -514,7 +528,7 @@ define_class!(
                     // Allow normal input after the commit.
                     self.ivars().ime_state.set(ImeState::Ground);
                     true
-                },
+                }
                 ImeState::Preedit => true,
                 // `key_down` could result in preedit clear, so compare old and current state.
                 _ => old_ime_state != self.ivars().ime_state.get(),
@@ -538,7 +552,10 @@ define_class!(
             self.update_modifiers(&event, false);
 
             // We want to send keyboard input when we are currently in the ground state.
-            if matches!(self.ivars().ime_state.get(), ImeState::Ground | ImeState::Disabled) {
+            if matches!(
+                self.ivars().ime_state.get(),
+                ImeState::Ground | ImeState::Disabled
+            ) {
                 self.queue_event(WindowEvent::KeyboardInput {
                     device_id: None,
                     event: create_key_event(&event, false, false),
@@ -708,7 +725,9 @@ define_class!(
         fn mouse_entered(&self, event: &NSEvent) {
             let _entered = debug_span!("mouseEntered:").entered();
 
-            let position = self.mouse_view_point(event).to_physical(self.scale_factor());
+            let position = self
+                .mouse_view_point(event)
+                .to_physical(self.scale_factor());
 
             self.queue_event(WindowEvent::PointerEntered {
                 device_id: None,
@@ -722,7 +741,9 @@ define_class!(
         fn mouse_exited(&self, event: &NSEvent) {
             let _entered = debug_span!("mouseExited:").entered();
 
-            let position = self.mouse_view_point(event).to_physical(self.scale_factor());
+            let position = self
+                .mouse_view_point(event)
+                .to_physical(self.scale_factor());
 
             self.queue_event(WindowEvent::PointerLeft {
                 device_id: None,
@@ -776,10 +797,17 @@ define_class!(
 
             self.update_modifiers(event, false);
 
-            self.ivars().app_state.maybe_queue_with_handler(move |app, event_loop| {
-                app.device_event(event_loop, None, DeviceEvent::MouseWheel { delta })
+            self.ivars()
+                .app_state
+                .maybe_queue_with_handler(move |app, event_loop| {
+                    app.device_event(event_loop, None, DeviceEvent::MouseWheel { delta })
+                });
+            self.queue_event(WindowEvent::MouseWheel {
+                device_id: None,
+                delta,
+                phase,
+                source,
             });
-            self.queue_event(WindowEvent::MouseWheel { device_id: None, delta, phase, source });
         }
 
         #[unsafe(method(magnifyWithEvent:))]
@@ -952,14 +980,18 @@ impl WingyView {
     }
 
     fn window(&self) -> Retained<NSWindow> {
-        (**self).window().expect("view must be installed in a window")
+        (**self)
+            .window()
+            .expect("view must be installed in a window")
     }
 
     fn queue_event(&self, event: WindowEvent) {
         let window_id = window_id(&self.window());
-        self.ivars().app_state.maybe_queue_with_handler(move |app, event_loop| {
-            app.window_event(event_loop, window_id, event);
-        });
+        self.ivars()
+            .app_state
+            .maybe_queue_with_handler(move |app, event_loop| {
+                app.window_event(event_loop, window_id, event);
+            });
     }
 
     pub(super) fn surface_resized(&self) {
@@ -968,10 +1000,12 @@ impl WingyView {
         };
         let window_id = window_id(&window);
         let view = self.retain();
-        self.ivars().app_state.maybe_queue_with_handler(move |app, event_loop| {
-            let size = view.surface_size();
-            app.window_event(event_loop, window_id, WindowEvent::SurfaceResized(size));
-        });
+        self.ivars()
+            .app_state
+            .maybe_queue_with_handler(move |app, event_loop| {
+                let size = view.surface_size();
+                app.window_event(event_loop, window_id, WindowEvent::SurfaceResized(size));
+            });
     }
 
     /// Returns the drawable size from the view's backing-coordinate bounds.
@@ -1144,8 +1178,9 @@ impl WingyView {
                 let location_mask = ModLocationMask::from_location(event.location);
 
                 let mut phys_mod_state = self.ivars().phys_modifiers.borrow_mut();
-                let phys_mod =
-                    phys_mod_state.entry(logical_key).or_insert(ModLocationMask::empty());
+                let phys_mod = phys_mod_state
+                    .entry(logical_key)
+                    .or_insert(ModLocationMask::empty());
 
                 let is_active = current_modifiers.state().contains(event_modifier);
                 let mut events = VecDeque::with_capacity(2);
@@ -1248,11 +1283,15 @@ impl WingyView {
 
     /// Returns true iff the event was consumed by the input context.
     fn handle_event(&self, event: &NSEvent) -> bool {
-        self.inputContext().map(|input_context| input_context.handleEvent(event)).unwrap_or(false)
+        self.inputContext()
+            .map(|input_context| input_context.handleEvent(event))
+            .unwrap_or(false)
     }
 
     fn mouse_click(&self, event: &NSEvent, button_state: ElementState) {
-        let position = self.mouse_view_point(event).to_physical(self.scale_factor());
+        let position = self
+            .mouse_view_point(event)
+            .to_physical(self.scale_factor());
         let button = mouse_button(event);
 
         self.update_modifiers(event, false);
@@ -1339,8 +1378,9 @@ fn replace_event(event: &NSEvent, option_as_alt: OptionAsAlt) -> Retained<NSEven
         && !ev_mods.meta_key();
 
     if ignore_alt_characters {
-        let ns_chars =
-            event.charactersIgnoringModifiers().expect("expected characters to be non-null");
+        let ns_chars = event
+            .charactersIgnoringModifiers()
+            .expect("expected characters to be non-null");
 
         NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
                 event.r#type(),

@@ -116,8 +116,14 @@ pub(crate) enum RunnerState {
 
 #[derive(Debug, Clone)]
 pub(crate) enum Event {
-    Device { device_id: DeviceId, event: DeviceEvent },
-    Window { window_id: WindowId, event: WindowEvent },
+    Device {
+        device_id: DeviceId,
+        event: DeviceEvent,
+    },
+    Window {
+        window_id: WindowId,
+        event: WindowEvent,
+    },
     BufferedScaleFactorChanged(HWND, f64, PhysicalSize<u32>),
     // FIXME(madsmtm): Coalesce these into a flag (or similar) instead of handling them as events.
     // https://github.com/rust-windowing/winit/pull/3687
@@ -146,8 +152,13 @@ impl EventLoopRunner {
     }
 
     pub(super) fn try_execute_drag_drop(self: &Rc<Self>) {
-        let Some(PendingDrag { data_object, drop_source, id, allowed_effects, window_id }) =
-            self.pending_drag.take()
+        let Some(PendingDrag {
+            data_object,
+            drop_source,
+            id,
+            allowed_effects,
+            window_id,
+        }) = self.pending_drag.take()
         else {
             return;
         };
@@ -354,12 +365,12 @@ impl EventLoopRunner {
                     Err(e) => {
                         self.panic_error.set(Some(e));
                         None
-                    },
+                    }
                 },
                 Some(e) => {
                     self.panic_error.set(Some(e));
                     None
-                },
+                }
             }
         } else {
             self.panic_error.set(panic_error);
@@ -369,7 +380,10 @@ impl EventLoopRunner {
 
     #[inline(always)]
     pub(crate) fn create_thread_executor(&self) -> EventLoopThreadExecutor {
-        EventLoopThreadExecutor { thread_id: self.thread_id, target_window: self.thread_msg_target }
+        EventLoopThreadExecutor {
+            thread_id: self.thread_id,
+            target_window: self.thread_msg_target,
+        }
     }
 }
 
@@ -384,7 +398,11 @@ impl EventLoopRunner {
     }
 
     pub(crate) fn send_event(self: &Rc<Self>, event: Event) {
-        if let Event::Window { event: WindowEvent::RedrawRequested, .. } = event {
+        if let Event::Window {
+            event: WindowEvent::RedrawRequested,
+            ..
+        } = event
+        {
             self.call_event_handler(|app, event_loop| event.dispatch_event(app, event_loop));
             // As a rule, to ensure that `pump_events` can't block an external event loop
             // for too long, we always guarantee that `pump_events` will return control to
@@ -393,7 +411,9 @@ impl EventLoopRunner {
         } else if self.should_buffer() {
             // If the runner is already borrowed, we're in the middle of an event loop invocation.
             // Add the event to a buffer to be processed later.
-            self.event_buffer.borrow_mut().push_back(event.buffer_scale_factor())
+            self.event_buffer
+                .borrow_mut()
+                .push_back(event.buffer_scale_factor())
         } else {
             self.call_event_handler(|app, event_loop| event.dispatch_event(app, event_loop));
             self.dispatch_buffered_events();
@@ -430,7 +450,7 @@ impl EventLoopRunner {
             match buffered_event_opt {
                 Some(e) => {
                     self.call_event_handler(|app, event_loop| e.dispatch_event(app, event_loop))
-                },
+                }
                 None => break,
             }
         }
@@ -468,7 +488,10 @@ impl EventLoopRunner {
     fn move_state_to(self: &Rc<Self>, new_runner_state: RunnerState) {
         use RunnerState::{Destroyed, HandlingMainEvents, Idle, Uninitialized};
 
-        match (self.runner_state.replace(new_runner_state), new_runner_state) {
+        match (
+            self.runner_state.replace(new_runner_state),
+            new_runner_state,
+        ) {
             (Uninitialized, Uninitialized)
             | (Idle, Idle)
             | (HandlingMainEvents, HandlingMainEvents)
@@ -477,34 +500,34 @@ impl EventLoopRunner {
             // State transitions that initialize the event loop.
             (Uninitialized, HandlingMainEvents) => {
                 self.call_new_events(true);
-            },
+            }
             (Uninitialized, Idle) => {
                 self.call_new_events(true);
                 self.call_event_handler(|app, event_loop| app.about_to_wait(event_loop));
                 self.last_events_cleared.set(Instant::now());
-            },
+            }
             (Uninitialized, Destroyed) => {
                 self.call_new_events(true);
                 self.call_event_handler(|app, event_loop| app.about_to_wait(event_loop));
                 self.last_events_cleared.set(Instant::now());
-            },
+            }
             (_, Uninitialized) => panic!("cannot move state to Uninitialized"),
 
             // State transitions that start the event handling process.
             (Idle, HandlingMainEvents) => {
                 self.call_new_events(false);
-            },
-            (Idle, Destroyed) => {},
+            }
+            (Idle, Destroyed) => {}
 
             (HandlingMainEvents, Idle) => {
                 // This is always the last event we dispatch before waiting for new events
                 self.call_event_handler(|app, event_loop| app.about_to_wait(event_loop));
                 self.last_events_cleared.set(Instant::now());
-            },
+            }
             (HandlingMainEvents, Destroyed) => {
                 self.call_event_handler(|app, event_loop| app.about_to_wait(event_loop));
                 self.last_events_cleared.set(Instant::now());
-            },
+            }
 
             (Destroyed, _) => panic!("cannot move state from Destroyed"),
         }
@@ -530,7 +553,7 @@ impl EventLoopRunner {
                         start: self.last_events_cleared.get(),
                     }
                 }
-            },
+            }
         };
         self.call_event_handler(|app, event_loop| app.new_events(event_loop, start_cause));
         // NB: For consistency all platforms must call `can_create_surfaces` even though Windows
@@ -548,7 +571,11 @@ impl Event {
     pub fn buffer_scale_factor(self) -> Self {
         match self {
             Self::Window {
-                event: WindowEvent::ScaleFactorChanged { scale_factor, surface_size_writer },
+                event:
+                    WindowEvent::ScaleFactorChanged {
+                        scale_factor,
+                        surface_size_writer,
+                    },
                 window_id,
             } => Event::BufferedScaleFactorChanged(
                 window_id.into_raw() as HWND,
@@ -568,7 +595,7 @@ impl Event {
             Self::Window { window_id, event } => app.window_event(event_loop, window_id, event),
             Self::Device { device_id, event } => {
                 app.device_event(event_loop, Some(device_id), event)
-            },
+            }
             Self::BufferedScaleFactorChanged(window, scale_factor, new_surface_size) => {
                 let user_new_surface_size = Arc::new(Mutex::new(new_surface_size));
                 app.window_event(
@@ -593,7 +620,7 @@ impl Event {
 
                     window_flags.set_size(window, surface_size);
                 }
-            },
+            }
             Self::WakeUp => app.proxy_wake_up(event_loop),
         }
     }

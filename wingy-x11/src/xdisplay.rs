@@ -141,7 +141,7 @@ impl XConnection {
                     XNotSupported::ExtensionNotSupported(
                         "the X11 backend requires XRandR 1.2 or newer",
                     )
-                },
+                }
                 error => XNotSupported::XcbConversionError(Arc::new(error)),
             })?;
         if (randr_version.major_version, randr_version.minor_version) < (1, 2) {
@@ -166,8 +166,9 @@ impl XConnection {
             .map_err(|e| XNotSupported::XcbConversionError(Arc::new(e)))?;
 
         // Finish getting everything else.
-        let formats =
-            formats_cookie.reply().map_err(|e| XNotSupported::XcbConversionError(Arc::new(e)))?;
+        let formats = formats_cookie
+            .reply()
+            .map_err(|e| XNotSupported::XcbConversionError(Arc::new(e)))?;
 
         Ok(XConnection {
             xlib,
@@ -200,7 +201,12 @@ impl XConnection {
         // Get PropertyNotify events from the XSETTINGS window.
         // TODO: The XSETTINGS window here can change. In the future, listen for DestroyNotify on
         // this window in order to accommodate for a changed window here.
-        let selector_window = xcb.get_selection_owner(xsettings_screen).ok()?.reply().ok()?.owner;
+        let selector_window = xcb
+            .get_selection_owner(xsettings_screen)
+            .ok()?
+            .reply()
+            .ok()?
+            .owner;
 
         xcb.change_window_attributes(
             selector_window,
@@ -218,7 +224,11 @@ impl XConnection {
     #[inline]
     pub fn check_errors(&self) -> Result<(), XError> {
         let error = self.latest_error.lock().unwrap().take();
-        if let Some(error) = error { Err(error) } else { Ok(()) }
+        if let Some(error) = error {
+            Err(error)
+        } else {
+            Ok(())
+        }
     }
 
     #[inline]
@@ -229,7 +239,9 @@ impl XConnection {
     /// Get the underlying XCB connection.
     #[inline]
     pub fn xcb_connection(&self) -> &XCBConnection {
-        self.xcb.as_ref().expect("xcb_connection somehow called after drop?")
+        self.xcb
+            .as_ref()
+            .expect("xcb_connection somehow called after drop?")
     }
 
     /// Get the list of atoms.
@@ -344,7 +356,11 @@ impl XConnection {
             self.atom_str(property),
         );
 
-        let owner = self.xcb_connection().get_selection_owner(selection)?.reply()?.owner;
+        let owner = self
+            .xcb_connection()
+            .get_selection_owner(selection)?
+            .reply()?
+            .owner;
         if owner == 0 {
             return Err(X11Error::UnexpectedNull("selection owner"));
         }
@@ -361,7 +377,11 @@ impl XConnection {
         &self,
         selection: xproto::Atom,
     ) -> Result<Option<xproto::Window>, X11Error> {
-        let owner = self.xcb_connection().get_selection_owner(selection)?.reply()?.owner;
+        let owner = self
+            .xcb_connection()
+            .get_selection_owner(selection)?
+            .reply()?
+            .owner;
 
         Ok((owner != 0).then_some(owner))
     }

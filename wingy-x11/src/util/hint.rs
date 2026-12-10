@@ -13,7 +13,11 @@ pub enum StateOperation {
 
 impl From<bool> for StateOperation {
     fn from(op: bool) -> Self {
-        if op { StateOperation::Add } else { StateOperation::Remove }
+        if op {
+            StateOperation::Add
+        } else {
+            StateOperation::Remove
+        }
     }
 }
 
@@ -72,7 +76,13 @@ mod mwm {
 impl MotifHints {
     pub fn new() -> MotifHints {
         MotifHints {
-            hints: MwmHints { flags: 0, functions: 0, decorations: 0, input_mode: 0, status: 0 },
+            hints: MwmHints {
+                flags: 0,
+                functions: 0,
+                decorations: 0,
+                input_mode: 0,
+                status: 0,
+            },
         }
     }
 

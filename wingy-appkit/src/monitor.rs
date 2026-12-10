@@ -67,8 +67,9 @@ impl VideoModeHandle {
     ) -> Self {
         // The bit-depth is basically always 32 since macOS 10.12.
         #[allow(deprecated)]
-        let pixel_encoding =
-            CGDisplayMode::pixel_encoding(Some(&native_mode.0)).unwrap().to_string();
+        let pixel_encoding = CGDisplayMode::pixel_encoding(Some(&native_mode.0))
+            .unwrap()
+            .to_string();
         let bit_depth = if pixel_encoding.eq_ignore_ascii_case(ffi::IO32BitDirectPixels) {
             NonZeroU16::new(32)
         } else if pixel_encoding.eq_ignore_ascii_case(ffi::IO16BitDirectPixels) {
@@ -91,7 +92,11 @@ impl VideoModeHandle {
             refresh_rate_millihertz,
         );
 
-        Self { mode, monitor: monitor.clone(), native_mode }
+        Self {
+            mode,
+            monitor: monitor.clone(),
+            native_mode,
+        }
     }
 }
 
@@ -167,7 +172,11 @@ impl MonitorHandle {
                 refresh_rate_millihertz
             };
 
-            VideoModeHandle::new(monitor.clone(), NativeDisplayMode(mode), refresh_rate_millihertz)
+            VideoModeHandle::new(
+                monitor.clone(),
+                NativeDisplayMode(mode),
+                refresh_rate_millihertz,
+            )
         })
     }
 
@@ -196,7 +205,10 @@ impl MonitorHandle {
             } else {
                 // Display ID was just fetched from live NSScreen, but can still result in `None`
                 // with certain Thunderbolt docked monitors.
-                warn!(other_native_id, "comparing against screen with invalid display ID");
+                warn!(
+                    other_native_id,
+                    "comparing against screen with invalid display ID"
+                );
                 false
             }
         })

@@ -400,7 +400,11 @@ pub struct DragIcon {
 
 impl From<Icon> for DragIcon {
     fn from(value: Icon) -> Self {
-        Self { icon: value, offset_x: 0, offset_y: 0 }
+        Self {
+            icon: value,
+            offset_x: 0,
+            offset_y: 0,
+        }
     }
 }
 

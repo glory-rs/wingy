@@ -124,7 +124,8 @@ pub(crate) struct WindowData {
 impl WindowData {
     fn send_window_event(&self, window: HWND, event: WindowEvent) {
         let window_id = WindowId::from_raw(window as usize);
-        self.event_loop_runner.send_event(Event::Window { window_id, event });
+        self.event_loop_runner
+            .send_event(Event::Window { window_id, event });
     }
 
     fn window_state_lock(&self) -> MutexGuard<'_, WindowState> {
@@ -142,7 +143,8 @@ impl ThreadMsgTargetData {
     }
 
     fn send_device_event(&self, device_id: DeviceId, event: DeviceEvent) {
-        self.event_loop_runner.send_event(Event::Device { device_id, event });
+        self.event_loop_runner
+            .send_event(Event::Device { device_id, event });
     }
 }
 
@@ -185,7 +187,11 @@ impl fmt::Debug for PlatformSpecificEventLoopAttributes {
 
 impl Default for PlatformSpecificEventLoopAttributes {
     fn default() -> Self {
-        Self { any_thread: false, dpi_aware: true, msg_hook: None }
+        Self {
+            any_thread: false,
+            dpi_aware: true,
+            msg_hook: None,
+        }
     }
 }
 
@@ -286,7 +292,11 @@ impl EventLoop {
 
         self.runner.reset_runner();
 
-        if exit_code == 0 { Ok(()) } else { Err(EventLoopError::ExitFailure(exit_code)) }
+        if exit_code == 0 {
+            Ok(())
+        } else {
+            Err(EventLoopError::ExitFailure(exit_code))
+        }
     }
 
     pub fn pump_app_events<A: ApplicationHandler>(
@@ -459,7 +469,9 @@ impl ActiveEventLoop {
 
 impl RootActiveEventLoop for ActiveEventLoop {
     fn create_proxy(&self) -> RootEventLoopProxy {
-        let event_loop_proxy = EventLoopProxy { target_window: self.0.thread_msg_target };
+        let event_loop_proxy = EventLoopProxy {
+            target_window: self.0.thread_msg_target,
+        };
         RootEventLoopProxy::new(Arc::new(event_loop_proxy))
     }
 
@@ -499,7 +511,11 @@ impl RootActiveEventLoop for ActiveEventLoop {
     }
 
     fn system_theme(&self) -> Option<Theme> {
-        Some(if super::dark_mode::should_use_dark_mode() { Theme::Dark } else { Theme::Light })
+        Some(if super::dark_mode::should_use_dark_mode() {
+            Theme::Dark
+        } else {
+            Theme::Light
+        })
     }
 
     fn listen_device_events(&self, allowed: DeviceEvents) {
@@ -537,7 +553,7 @@ impl RootActiveEventLoop for ActiveEventLoop {
                 let data = self.0.data_transfer().clipboard_data(id)?;
                 let window_id = self.0.clipboard_window().ok_or(TransferError::Failed)?;
                 (data, window_id)
-            },
+            }
         };
         let hint = type_.hint().ok_or(TransferError::Failed)?;
         let typed_data = WinTypedData::new(data, hint)
@@ -548,7 +564,11 @@ impl RootActiveEventLoop for ActiveEventLoop {
 
         self.0.send_event(Event::Window {
             window_id,
-            event: WindowEvent::DataTransferReceived { id, serial, value: typed_data },
+            event: WindowEvent::DataTransferReceived {
+                id,
+                serial,
+                value: typed_data,
+            },
         });
 
         Ok(serial)
@@ -612,7 +632,7 @@ impl RootActiveEventLoop for ActiveEventLoop {
         // they explicitly refuse to allow.
         if allowed_effects == 0 {
             return Err(
-                NotSupportedError::new("start_drag called with an empty action mask").into()
+                NotSupportedError::new("start_drag called with an empty action mask").into(),
             );
         }
 
@@ -718,7 +738,9 @@ fn main_thread_id() -> u32 {
 /// equates to an infinite timeout, not a zero timeout (so can't just use
 /// `Option::min`)
 fn min_timeout(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
-    a.map_or(b, |a_timeout| b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout))))
+    a.map_or(b, |a_timeout| {
+        b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout)))
+    })
 }
 
 // Implementation taken from https://github.com/rust-lang/rust/blob/db5476571d9b27c862b95c1e64764b0ac8980e23/src/libstd/sys/windows/mod.rs
@@ -732,12 +754,20 @@ fn dur2timeout(dur: Duration) -> u32 {
     dur.as_secs()
         .checked_mul(1000)
         .and_then(|ms| ms.checked_add((dur.subsec_nanos() as u64) / 1_000_000))
-        .and_then(
-            |ms| {
-                if dur.subsec_nanos() % 1_000_000 > 0 { ms.checked_add(1) } else { Some(ms) }
-            },
-        )
-        .map(|ms| if ms > u32::MAX as u64 { INFINITE } else { ms as u32 })
+        .and_then(|ms| {
+            if dur.subsec_nanos() % 1_000_000 > 0 {
+                ms.checked_add(1)
+            } else {
+                Some(ms)
+            }
+        })
+        .map(|ms| {
+            if ms > u32::MAX as u64 {
+                INFINITE
+            } else {
+                ms as u32
+            }
+        })
         .unwrap_or(INFINITE)
 }
 
@@ -761,7 +791,11 @@ fn create_high_resolution_timer() -> Option<OwnedHandle> {
         // CREATE_WAITABLE_TIMER_HIGH_RESOLUTION is supported only after
         // Win10 1803 but it is already default option for rustc
         // (std uses it to implement `std::thread::sleep`).
-        if handle.is_null() { None } else { Some(OwnedHandle::from_raw_handle(handle)) }
+        if handle.is_null() {
+            None
+        } else {
+            Some(OwnedHandle::from_raw_handle(handle))
+        }
     }
 }
 
@@ -778,12 +812,19 @@ unsafe fn set_high_resolution_timer(timer: RawHandle, timeout: Duration) -> Resu
     const INTERVALS_IN_SEC: u64 = (Duration::from_secs(1).as_nanos() / INTERVAL_NS as u128) as u64;
     let intervals_to_wait: u64 =
         timeout.as_secs() * INTERVALS_IN_SEC + u64::from(timeout.subsec_nanos() / INTERVAL_NS);
-    debug_assert!(intervals_to_wait < i64::MAX as u64, "Must be called with smaller duration",);
+    debug_assert!(
+        intervals_to_wait < i64::MAX as u64,
+        "Must be called with smaller duration",
+    );
     // Use negative time to indicate relative time.
     let due_time: i64 = -(intervals_to_wait as i64);
     unsafe {
         let set_result = SetWaitableTimer(timer as HANDLE, &due_time, 0, None, ptr::null(), FALSE);
-        if set_result != FALSE { Ok(()) } else { Err(GetLastError()) }
+        if set_result != FALSE {
+            Ok(())
+        } else {
+            Err(GetLastError())
+        }
     }
 }
 
@@ -803,7 +844,7 @@ fn wait_for_messages_impl(
             ControlFlow::WaitUntil(wait_deadline) => {
                 let start = Instant::now();
                 Some(wait_deadline.saturating_duration_since(start))
-            },
+            }
         };
         let timeout = min_timeout(timeout, control_flow_timeout);
         if timeout == Some(Duration::ZERO) {
@@ -823,8 +864,9 @@ fn wait_for_messages_impl(
         *high_resolution_timer = create_high_resolution_timer();
     }
 
-    let high_resolution_timer: Option<RawHandle> =
-        high_resolution_timer.as_ref().map(OwnedHandle::as_raw_handle);
+    let high_resolution_timer: Option<RawHandle> = high_resolution_timer
+        .as_ref()
+        .map(OwnedHandle::as_raw_handle);
 
     let use_timer: bool;
     if let (Some(handle), Some(timeout)) = (high_resolution_timer, timeout) {
@@ -837,7 +879,10 @@ fn wait_for_messages_impl(
         if let Err(error_code) = res {
             // We successfully got timer but failed to set it?
             // Should be some bug in our code.
-            tracing::trace!("Failed to set high resolution timer: last error {}", error_code);
+            tracing::trace!(
+                "Failed to set high resolution timer: last error {}",
+                error_code
+            );
             use_timer = false;
         } else {
             use_timer = true;
@@ -852,8 +897,11 @@ fn wait_for_messages_impl(
         //  2. We failed to get and set high resolution timer and we need something instead of it.
         let wait_duration_ms = timeout.map(dur2timeout).unwrap_or(INFINITE);
 
-        let (num_handles, raw_handles) =
-            if use_timer { (1, [high_resolution_timer.unwrap()]) } else { (0, [ptr::null_mut()]) };
+        let (num_handles, raw_handles) = if use_timer {
+            (1, [high_resolution_timer.unwrap()])
+        } else {
+            (0, [ptr::null_mut()])
+        };
 
         // We must use `QS_ALLINPUT` to wake on accessibility messages.
         let result = MsgWaitForMultipleObjectsEx(
@@ -866,7 +914,10 @@ fn wait_for_messages_impl(
         if result == WAIT_FAILED {
             // Well, nothing smart to do in such case.
             // Treat it as spurious wake up.
-            tracing::warn!("Failed to MsgWaitForMultipleObjectsEx: error code {}", GetLastError(),);
+            tracing::warn!(
+                "Failed to MsgWaitForMultipleObjectsEx: error code {}",
+                GetLastError(),
+            );
         }
     }
 }
@@ -914,7 +965,10 @@ impl EventLoopThreadExecutor {
                 let raw = Box::into_raw(boxed2);
 
                 let res = PostMessageW(self.target_window, EXEC_MSG_ID.get(), raw as usize, 0);
-                assert!(res != false.into(), "PostMessage failed; is the messages queue full?");
+                assert!(
+                    res != false.into(),
+                    "PostMessage failed; is the messages queue full?"
+                );
             }
         }
     }
@@ -951,7 +1005,10 @@ const INVALID_ID: u32 = 0x0;
 impl LazyMessageId {
     /// Create a new `LazyId`.
     const fn new(name: &'static str) -> Self {
-        Self { id: AtomicU32::new(INVALID_ID), name }
+        Self {
+            id: AtomicU32::new(INVALID_ID),
+            name,
+        }
     }
 
     /// Get the message ID.
@@ -1156,7 +1213,11 @@ unsafe fn reposition_owned_windows(parent: HWND) {
         let userdata_ptr = unsafe { util::get_window_long(hwnd, GWL_USERDATA) } as *mut WindowData;
         if !userdata_ptr.is_null() {
             let userdata = unsafe { &*userdata_ptr };
-            if userdata.window_state_lock().window_flags.contains(WindowFlags::ANCHORED) {
+            if userdata
+                .window_state_lock()
+                .window_flags
+                .contains(WindowFlags::ANCHORED)
+            {
                 window::reposition_owned_popup(hwnd, &userdata.window_state);
             }
         }
@@ -1197,7 +1258,7 @@ pub(super) unsafe extern "system" fn public_window_callback(
             };
 
             return result;
-        },
+        }
         // Getting here should quite frankly be impossible,
         // but we'll make window creation fail here just in case.
         (0, WM_CREATE) => return -1,
@@ -1248,7 +1309,7 @@ unsafe fn public_window_callback_inner(
         WM_KEYDOWN | WM_SYSKEYDOWN | WM_KEYUP | WM_SYSKEYUP => {
             update_modifiers(window, userdata);
             result = ProcResult::Value(0);
-        },
+        }
         _ => (),
     };
     userdata
@@ -1259,7 +1320,9 @@ unsafe fn public_window_callback_inner(
     let keyboard_callback = || {
         use wingy_core::event::WindowEvent::KeyboardInput;
         let events =
-            userdata.key_event_builder.process_message(window, msg, wparam, lparam, &mut result);
+            userdata
+                .key_event_builder
+                .process_message(window, msg, wparam, lparam, &mut result);
         for event in events {
             userdata.send_window_event(
                 window,
@@ -1317,14 +1380,14 @@ unsafe fn public_window_callback_inner(
             }
 
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_ENTERSIZEMOVE => {
             userdata
                 .window_state_lock()
                 .set_window_flags_in_place(|f| f.insert(WindowFlags::MARKER_IN_SIZE_MOVE));
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_EXITSIZEMOVE => {
             let mut state = userdata.window_state_lock();
@@ -1335,7 +1398,7 @@ unsafe fn public_window_callback_inner(
 
             state.set_window_flags_in_place(|f| f.remove(WindowFlags::MARKER_IN_SIZE_MOVE));
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_NCLBUTTONDOWN => {
             if wparam == HTCAPTION as _ {
@@ -1367,27 +1430,29 @@ unsafe fn public_window_callback_inner(
                 unsafe { PostMessageW(window, WM_MOUSEMOVE, 0, lparam) };
             }
             result = ProcResult::DefWindowProc(wparam);
-        },
+        }
 
         WM_CLOSE => {
             use wingy_core::event::WindowEvent::CloseRequested;
             userdata.send_window_event(window, CloseRequested);
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_DESTROY => {
             use wingy_core::event::WindowEvent::Destroyed;
             unsafe { RevokeDragDrop(window) };
             userdata.send_window_event(window, Destroyed);
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_NCDESTROY => {
             unsafe { util::set_window_long(window, GWL_USERDATA, 0) };
-            userdata.event_loop_runner.unregister_window(WindowId::from_raw(window as usize));
+            userdata
+                .event_loop_runner
+                .unregister_window(WindowId::from_raw(window as usize));
             userdata.userdata_removed.set(true);
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_PAINT if userdata.event_loop_runner.source_drag.get().is_some() => {
             // While a source-side drag is in flight, the app handler is on the stack (we're
@@ -1396,7 +1461,7 @@ unsafe fn public_window_callback_inner(
             // Let `DefWindowProcW` validate the region and show stale content for the duration of
             // the drag; the next real paint happens once `DoDragDrop` returns.
             result = ProcResult::Value(unsafe { DefWindowProcW(window, msg, wparam, lparam) });
-        },
+        }
         WM_PAINT => {
             userdata.window_state_lock().redraw_requested =
                 userdata.event_loop_runner.should_buffer();
@@ -1416,7 +1481,7 @@ unsafe fn public_window_callback_inner(
             if std::mem::take(&mut userdata.window_state_lock().redraw_requested) {
                 unsafe { RedrawWindow(window, ptr::null(), ptr::null_mut(), RDW_INTERNALPAINT) };
             }
-        },
+        }
         WM_WINDOWPOSCHANGING => {
             let mut window_state = userdata.window_state_lock();
             if let Some(ref mut fullscreen) = window_state.fullscreen {
@@ -1481,7 +1546,7 @@ unsafe fn public_window_callback_inner(
                                     MonitorHandle::new(new_monitor),
                                 )));
                             }
-                        },
+                        }
                         Fullscreen::Exclusive(monitor, _) => {
                             if let Ok(old_monitor_info) =
                                 monitor::get_monitor_info(monitor.native_id() as _)
@@ -1492,14 +1557,14 @@ unsafe fn public_window_callback_inner(
                                 window_pos.cx = old_monitor_rect.right - old_monitor_rect.left;
                                 window_pos.cy = old_monitor_rect.bottom - old_monitor_rect.top;
                             }
-                        },
+                        }
                         _ => (),
                     }
                 }
             }
 
             result = ProcResult::Value(0);
-        },
+        }
 
         // WM_MOVE supplies client area positions, so we send Moved here instead.
         WM_WINDOWPOSCHANGED => {
@@ -1516,7 +1581,7 @@ unsafe fn public_window_callback_inner(
 
             // This is necessary for us to still get sent WM_SIZE.
             result = ProcResult::DefWindowProc(wparam);
-        },
+        }
 
         WM_SIZE => {
             use wingy_core::event::WindowEvent::SurfaceResized;
@@ -1528,7 +1593,10 @@ unsafe fn public_window_callback_inner(
                 let mut w = userdata.window_state_lock();
                 // See WindowFlags::MARKER_RETAIN_STATE_ON_SIZE docs for info on why this `if` check
                 // exists.
-                if !w.window_flags().contains(WindowFlags::MARKER_RETAIN_STATE_ON_SIZE) {
+                if !w
+                    .window_flags()
+                    .contains(WindowFlags::MARKER_RETAIN_STATE_ON_SIZE)
+                {
                     let maximized = wparam == SIZE_MAXIMIZED as usize;
                     w.set_window_flags_in_place(|f| f.set(WindowFlags::MAXIMIZED, maximized));
                 }
@@ -1542,7 +1610,7 @@ unsafe fn public_window_callback_inner(
                 userdata.send_window_event(window, SurfaceResized(physical_size));
             }
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_SIZING => {
             /// Calculate the amount to add to round `value` to the nearest multiple of `increment`.
@@ -1586,10 +1654,14 @@ unsafe fn public_window_callback_inner(
             // Windows won't bound check the value of `rect` after we're done here, so we
             // have to check manually. If the width/height we snap to would go out of bounds, just
             // set it equal to the min/max bound.
-            let min_size =
-                userdata.window_state_lock().min_size.map(|size| size.to_physical(scale_factor));
-            let max_size =
-                userdata.window_state_lock().max_size.map(|size| size.to_physical(scale_factor));
+            let min_size = userdata
+                .window_state_lock()
+                .min_size
+                .map(|size| size.to_physical(scale_factor));
+            let max_size = userdata
+                .window_state_lock()
+                .max_size
+                .map(|size| size.to_physical(scale_factor));
             let final_width = width + width_delta;
             let final_height = height + height_delta;
             if let Some(min_size) = min_size {
@@ -1612,29 +1684,29 @@ unsafe fn public_window_callback_inner(
             match side {
                 WMSZ_LEFT | WMSZ_BOTTOMLEFT | WMSZ_TOPLEFT => {
                     rect.left -= width_delta;
-                },
+                }
                 WMSZ_RIGHT | WMSZ_BOTTOMRIGHT | WMSZ_TOPRIGHT => {
                     rect.right += width_delta;
-                },
-                _ => {},
+                }
+                _ => {}
             }
 
             match side {
                 WMSZ_TOP | WMSZ_TOPLEFT | WMSZ_TOPRIGHT => {
                     rect.top -= height_delta;
-                },
+                }
                 WMSZ_BOTTOM | WMSZ_BOTTOMLEFT | WMSZ_BOTTOMRIGHT => {
                     rect.bottom += height_delta;
-                },
-                _ => {},
+                }
+                _ => {}
             }
 
             result = ProcResult::DefWindowProc(wparam);
-        },
+        }
 
         WM_MENUCHAR => {
             result = ProcResult::Value((MNC_CLOSE << 16) as isize);
-        },
+        }
 
         WM_IME_STARTCOMPOSITION => {
             let ime_allowed = userdata.window_state_lock().ime_capabilities.is_some();
@@ -1645,7 +1717,7 @@ unsafe fn public_window_callback_inner(
             }
 
             result = ProcResult::DefWindowProc(wparam);
-        },
+        }
 
         WM_IME_COMPOSITION => {
             let ime_allowed_and_composing = {
@@ -1691,7 +1763,7 @@ unsafe fn public_window_callback_inner(
 
             // Not calling DefWindowProc to hide composing text drawn by IME.
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_IME_ENDCOMPOSITION => {
             let ime_allowed_or_composing = {
@@ -1714,13 +1786,13 @@ unsafe fn public_window_callback_inner(
             }
 
             result = ProcResult::DefWindowProc(wparam);
-        },
+        }
 
         WM_IME_SETCONTEXT => {
             // IME UI visibility flags are in lparam.
             let lparam = lparam & !(ISC_SHOWUICOMPOSITIONWINDOW as isize);
             result = ProcResult::Value(unsafe { DefWindowProcW(window, msg, wparam, lparam) });
-        },
+        }
 
         WM_INPUTLANGCHANGE => {
             // Refresh the cached keyboard layout for the newly activated input
@@ -1735,7 +1807,7 @@ unsafe fn public_window_callback_inner(
                 layouts.get_current_layout();
             }
             result = ProcResult::DefWindowProc(wparam);
-        },
+        }
 
         // this is necessary for us to maintain minimize/restore state
         WM_SYSCOMMAND => {
@@ -1758,7 +1830,7 @@ unsafe fn public_window_callback_inner(
             }
 
             result = ProcResult::DefWindowProc(wparam);
-        },
+        }
 
         WM_MOUSEMOVE => {
             use wingy_core::event::WindowEvent::{PointerEntered, PointerLeft, PointerMoved};
@@ -1800,7 +1872,7 @@ unsafe fn public_window_callback_inner(
                                 dwHoverTime: HOVER_DEFAULT,
                             })
                         };
-                    },
+                    }
                     PointerMoveKind::Leave => {
                         w.mouse
                             .set_cursor_flags(window, |f| f.set(CursorFlags::IN_WINDOW, false))
@@ -1816,7 +1888,7 @@ unsafe fn public_window_callback_inner(
                                 kind: PointerKind::Mouse,
                             },
                         );
-                    },
+                    }
                     PointerMoveKind::None => drop(w),
                 }
 
@@ -1843,7 +1915,7 @@ unsafe fn public_window_callback_inner(
             }
 
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_MOUSELEAVE => {
             use wingy_core::event::PointerKind::Mouse;
@@ -1851,16 +1923,23 @@ unsafe fn public_window_callback_inner(
 
             {
                 let mut w = userdata.window_state_lock();
-                w.mouse.set_cursor_flags(window, |f| f.set(CursorFlags::IN_WINDOW, false)).ok();
+                w.mouse
+                    .set_cursor_flags(window, |f| f.set(CursorFlags::IN_WINDOW, false))
+                    .ok();
             }
 
             userdata.send_window_event(
                 window,
-                PointerLeft { device_id: None, primary: true, position: None, kind: Mouse },
+                PointerLeft {
+                    device_id: None,
+                    primary: true,
+                    position: None,
+                    kind: Mouse,
+                },
             );
 
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_MOUSEWHEEL => {
             use wingy_core::event::MouseScrollDelta::LineDelta;
@@ -1900,7 +1979,7 @@ unsafe fn public_window_callback_inner(
             );
 
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_MOUSEHWHEEL => {
             use wingy_core::event::MouseScrollDelta::LineDelta;
@@ -1937,13 +2016,13 @@ unsafe fn public_window_callback_inner(
             );
 
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_KEYDOWN | WM_SYSKEYDOWN => {
             if msg == WM_SYSKEYDOWN {
                 result = ProcResult::DefWindowProc(wparam);
             }
-        },
+        }
 
         WM_KEYUP | WM_SYSKEYUP => {
             if msg == WM_SYSKEYUP && unsafe { !GetMenu(window).is_null() } {
@@ -1951,7 +2030,7 @@ unsafe fn public_window_callback_inner(
                 // is started here on Alt key up.
                 result = ProcResult::DefWindowProc(wparam);
             }
-        },
+        }
 
         WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
             use wingy_core::event::ElementState::Pressed;
@@ -1984,7 +2063,7 @@ unsafe fn public_window_callback_inner(
                 },
             );
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP => {
             use wingy_core::event::ElementState::Released;
@@ -2017,7 +2096,7 @@ unsafe fn public_window_callback_inner(
                 },
             );
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_XBUTTONDOWN => {
             use wingy_core::event::ElementState::Pressed;
@@ -2049,7 +2128,7 @@ unsafe fn public_window_callback_inner(
                 },
             );
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_XBUTTONUP => {
             use wingy_core::event::ElementState::Released;
@@ -2082,7 +2161,7 @@ unsafe fn public_window_callback_inner(
                 },
             );
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_CAPTURECHANGED => {
             // lparam here is a handle to the window which is gaining mouse capture.
@@ -2093,7 +2172,7 @@ unsafe fn public_window_callback_inner(
                 userdata.window_state_lock().mouse.capture_count = 0;
             }
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_TOUCH => {
             use wingy_core::event::ButtonSource::Touch;
@@ -2113,7 +2192,10 @@ unsafe fn public_window_callback_inner(
             } {
                 unsafe { inputs.set_len(pcount) };
                 for input in &inputs {
-                    let mut position = POINT { x: input.x / 100, y: input.y / 100 };
+                    let mut position = POINT {
+                        x: input.x / 100,
+                        y: input.y / 100,
+                    };
 
                     if unsafe { ScreenToClient(window, &mut position) } == false.into() {
                         continue;
@@ -2143,7 +2225,10 @@ unsafe fn public_window_callback_inner(
                                 primary,
                                 state: Pressed,
                                 position,
-                                button: Touch { finger_id, force: None },
+                                button: Touch {
+                                    finger_id,
+                                    force: None,
+                                },
                                 is_macos_activation_click: false,
                             },
                         );
@@ -2155,7 +2240,10 @@ unsafe fn public_window_callback_inner(
                                 primary,
                                 state: Released,
                                 position,
-                                button: Touch { finger_id, force: None },
+                                button: Touch {
+                                    finger_id,
+                                    force: None,
+                                },
                                 is_macos_activation_click: false,
                             },
                         );
@@ -2175,7 +2263,10 @@ unsafe fn public_window_callback_inner(
                                 device_id: None,
                                 primary,
                                 position,
-                                source: PointerSource::Touch { finger_id, force: None },
+                                source: PointerSource::Touch {
+                                    finger_id,
+                                    force: None,
+                                },
                             },
                         );
                     } else {
@@ -2185,7 +2276,7 @@ unsafe fn public_window_callback_inner(
             }
             unsafe { CloseTouchInputHandle(htouch) };
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_POINTERDOWN | WM_POINTERUPDATE | WM_POINTERUP => {
             use wingy_core::event::ElementState::{Pressed, Released};
@@ -2269,7 +2360,10 @@ unsafe fn public_window_callback_inner(
                     let y = display_rect.top as f64
                         + pointer_info.ptHimetricLocation.y as f64 * himetric_to_pixel_ratio_y;
 
-                    let mut location = POINT { x: x.floor() as i32, y: y.floor() as i32 };
+                    let mut location = POINT {
+                        x: x.floor() as i32,
+                        y: y.floor() as i32,
+                    };
 
                     if unsafe { ScreenToClient(window, &mut location) } == false.into() {
                         continue;
@@ -2310,7 +2404,7 @@ unsafe fn public_window_callback_inner(
                                 };
 
                                 (kind, button)
-                            },
+                            }
                             _ => (PointerKind::Unknown, ButtonSource::Unknown(0)),
                         };
 
@@ -2388,7 +2482,7 @@ unsafe fn public_window_callback_inner(
                 unsafe { SkipPointerFrameMessages(pointer_id) };
             }
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_NCACTIVATE => {
             let is_active = wparam != false.into();
@@ -2401,7 +2495,7 @@ unsafe fn public_window_callback_inner(
                 }
             }
             result = ProcResult::DefWindowProc(wparam);
-        },
+        }
 
         WM_SETFOCUS => {
             let active_focus_changed = userdata.window_state_lock().set_focused(true);
@@ -2409,7 +2503,7 @@ unsafe fn public_window_callback_inner(
                 unsafe { gain_active_focus(window, userdata) };
             }
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_KILLFOCUS => {
             let active_focus_changed = userdata.window_state_lock().set_focused(false);
@@ -2417,7 +2511,7 @@ unsafe fn public_window_callback_inner(
                 unsafe { lose_active_focus(window, userdata) };
             }
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_SETCURSOR => {
             let set_cursor_to = {
@@ -2426,7 +2520,11 @@ unsafe fn public_window_callback_inner(
                 // provided through the low-order word of lParam. We use that here since
                 // `WM_MOUSEMOVE` seems to come after `WM_SETCURSOR` for a given cursor movement.
                 let in_client_area = util::loword(lparam as u32) as u32 == HTCLIENT;
-                if in_client_area { Some(window_state.mouse.selected_cursor.clone()) } else { None }
+                if in_client_area {
+                    Some(window_state.mouse.selected_cursor.clone())
+                } else {
+                    None
+                }
             };
 
             match set_cursor_to {
@@ -2439,10 +2537,10 @@ unsafe fn public_window_callback_inner(
                     };
                     unsafe { SetCursor(hcursor) };
                     result = ProcResult::Value(0);
-                },
+                }
                 None => result = ProcResult::DefWindowProc(wparam),
             }
-        },
+        }
 
         WM_GETMINMAXINFO => {
             let mmi = lparam as *mut MINMAXINFO;
@@ -2455,18 +2553,28 @@ unsafe fn public_window_callback_inner(
                     let min_size = min_size.to_physical(window_state.scale_factor);
                     let (width, height): (u32, u32) =
                         window_flags.adjust_size(window, min_size).into();
-                    unsafe { (*mmi).ptMinTrackSize = POINT { x: width as i32, y: height as i32 } };
+                    unsafe {
+                        (*mmi).ptMinTrackSize = POINT {
+                            x: width as i32,
+                            y: height as i32,
+                        }
+                    };
                 }
                 if let Some(max_size) = window_state.max_size {
                     let max_size = max_size.to_physical(window_state.scale_factor);
                     let (width, height): (u32, u32) =
                         window_flags.adjust_size(window, max_size).into();
-                    unsafe { (*mmi).ptMaxTrackSize = POINT { x: width as i32, y: height as i32 } };
+                    unsafe {
+                        (*mmi).ptMaxTrackSize = POINT {
+                            x: width as i32,
+                            y: height as i32,
+                        }
+                    };
                 }
             }
 
             result = ProcResult::Value(0);
-        },
+        }
 
         // Only sent on Windows 8.1 or newer. On Windows 7 and older user has to log out to change
         // DPI, therefore all applications are closed while DPI is changing.
@@ -2509,8 +2617,9 @@ unsafe fn public_window_callback_inner(
             // let margin_right: i32;
             // let margin_bottom: i32;
             {
-                let adjusted_rect =
-                    window_flags.adjust_rect(window, suggested_rect).unwrap_or(suggested_rect);
+                let adjusted_rect = window_flags
+                    .adjust_rect(window, suggested_rect)
+                    .unwrap_or(suggested_rect);
                 margin_left = suggested_rect.left - adjusted_rect.left;
                 margin_top = suggested_rect.top - adjusted_rect.top;
                 // margin_right = adjusted_rect.right - suggested_rect.right;
@@ -2552,8 +2661,9 @@ unsafe fn public_window_callback_inner(
 
             {
                 let window_state = userdata.window_state_lock();
-                dragging_window =
-                    window_state.window_flags().contains(WindowFlags::MARKER_IN_SIZE_MOVE);
+                dragging_window = window_state
+                    .window_flags()
+                    .contains(WindowFlags::MARKER_IN_SIZE_MOVE);
                 // Unset maximized if we're changing the window's size.
                 if new_physical_surface_size != old_physical_surface_size {
                     WindowState::set_window_flags(window_state, window, |f| {
@@ -2592,7 +2702,7 @@ unsafe fn public_window_callback_inner(
             };
 
             result = ProcResult::Value(0);
-        },
+        }
 
         WM_SETTINGCHANGE => {
             use wingy_core::event::WindowEvent::ThemeChanged;
@@ -2610,7 +2720,7 @@ unsafe fn public_window_callback_inner(
                 }
             }
             result = ProcResult::DefWindowProc(wparam);
-        },
+        }
 
         _ => {
             if msg == DESTROY_MSG_ID.get() {
@@ -2629,7 +2739,7 @@ unsafe fn public_window_callback_inner(
             } else {
                 result = ProcResult::DefWindowProc(wparam);
             }
-        },
+        }
     };
 
     userdata
@@ -2679,7 +2789,7 @@ unsafe extern "system" fn thread_event_target_callback(
             unsafe { util::set_window_long(window, GWL_USERDATA, 0) };
             userdata_removed = true;
             0
-        },
+        }
         WM_PAINT => unsafe {
             ValidateRect(window, ptr::null());
             // Default WM_PAINT behaviour. This makes sure modals and popups are shown immediately
@@ -2692,7 +2802,7 @@ unsafe extern "system" fn thread_event_target_callback(
             }
 
             unsafe { DefWindowProcW(window, msg, wparam, lparam) }
-        },
+        }
 
         _ if msg == USER_EVENT_MSG_ID.get() => {
             // synthesis a placeholder UserEvent, so that if the callback is
@@ -2702,16 +2812,19 @@ unsafe extern "system" fn thread_event_target_callback(
             // `event_handler`
             userdata.send_wakeup();
             0
-        },
+        }
         _ if msg == EXEC_MSG_ID.get() => {
             let mut function: ThreadExecFn = unsafe { Box::from_raw(wparam as *mut _) };
             function();
             0
-        },
+        }
         _ => unsafe { DefWindowProcW(window, msg, wparam, lparam) },
     };
 
-    let result = userdata.event_loop_runner.catch_unwind(callback).unwrap_or(-1);
+    let result = userdata
+        .event_loop_runner
+        .catch_unwind(callback)
+        .unwrap_or(-1);
     if userdata_removed {
         drop(userdata);
     } else {
@@ -2743,18 +2856,34 @@ unsafe fn handle_raw_input(userdata: &ThreadMsgTargetData, data: RAWINPUT) {
         if util::has_flag(button_flags as u32, RI_MOUSE_WHEEL) {
             let button_data = unsafe { mouse.Anonymous.Anonymous.usButtonData } as i16;
             let delta = button_data as f32 / WHEEL_DELTA as f32;
-            userdata.send_device_event(device_id, MouseWheel { delta: LineDelta(0.0, delta) });
+            userdata.send_device_event(
+                device_id,
+                MouseWheel {
+                    delta: LineDelta(0.0, delta),
+                },
+            );
         }
         if util::has_flag(button_flags as u32, RI_MOUSE_HWHEEL) {
             let button_data = unsafe { mouse.Anonymous.Anonymous.usButtonData } as i16;
             let delta = inverted_wheel_delta(button_data);
-            userdata.send_device_event(device_id, MouseWheel { delta: LineDelta(delta, 0.0) });
+            userdata.send_device_event(
+                device_id,
+                MouseWheel {
+                    delta: LineDelta(delta, 0.0),
+                },
+            );
         }
 
         let button_state = raw_input::get_raw_mouse_button_state(button_flags as u32);
         for (button, state) in button_state.iter().enumerate() {
             if let Some(state) = *state {
-                userdata.send_device_event(device_id, Button { button: button as _, state });
+                userdata.send_device_event(
+                    device_id,
+                    Button {
+                        button: button as _,
+                        state,
+                    },
+                );
             }
         }
     } else if data.header.dwType == RIM_TYPEKEYBOARD {
@@ -2770,7 +2899,13 @@ unsafe fn handle_raw_input(userdata: &ThreadMsgTargetData, data: RAWINPUT) {
         if let Some(physical_key) = raw_input::get_keyboard_physical_key(keyboard) {
             let state = if pressed { Pressed } else { Released };
 
-            userdata.send_device_event(device_id, Key(RawKeyEvent { physical_key, state }));
+            userdata.send_device_event(
+                device_id,
+                Key(RawKeyEvent {
+                    physical_key,
+                    state,
+                }),
+            );
         }
     }
 }
@@ -2822,7 +2957,10 @@ fn apply_win10_dpi_adjustment(
     window_flags: WindowFlags,
     dragging_window: bool,
 ) -> RECT {
-    let suggested_ul = (suggested_rect.left + margin_left, suggested_rect.top + margin_top);
+    let suggested_ul = (
+        suggested_rect.left + margin_left,
+        suggested_rect.top + margin_top,
+    );
 
     let mut conservative_rect = RECT {
         left: suggested_ul.0,
@@ -2831,8 +2969,9 @@ fn apply_win10_dpi_adjustment(
         bottom: suggested_ul.1 + new_physical_surface_size.height as i32,
     };
 
-    conservative_rect =
-        window_flags.adjust_rect(window, conservative_rect).unwrap_or(conservative_rect);
+    conservative_rect = window_flags
+        .adjust_rect(window, conservative_rect)
+        .unwrap_or(conservative_rect);
 
     // If we're dragging the window, offset the window so that the cursor's
     // relative horizontal position in the title bar is preserved.
@@ -2867,8 +3006,10 @@ fn apply_win10_dpi_adjustment(
     }
 
     let get_monitor_rect = |monitor| {
-        let mut monitor_info =
-            MONITORINFO { cbSize: mem::size_of::<MONITORINFO>() as _, ..unsafe { mem::zeroed() } };
+        let mut monitor_info = MONITORINFO {
+            cbSize: mem::size_of::<MONITORINFO>() as _,
+            ..unsafe { mem::zeroed() }
+        };
         unsafe { GetMonitorInfoW(monitor, &mut monitor_info) };
         monitor_info.rcMonitor
     };
@@ -2942,8 +3083,10 @@ fn tablet_tool_info_for_pen(pointer_id: u32) -> (u32, TabletToolData) {
             tool_data.force = normalize_pointer_pressure(pen_info.pressure);
         }
         if pen_info.penMask & (PEN_MASK_TILT_X | PEN_MASK_TILT_Y) != 0 {
-            tool_data.tilt =
-                Some(TabletToolTilt { x: pen_info.tiltX as i8, y: pen_info.tiltY as i8 });
+            tool_data.tilt = Some(TabletToolTilt {
+                x: pen_info.tiltX as i8,
+                y: pen_info.tiltY as i8,
+            });
         }
         if pen_info.penMask & PEN_MASK_ROTATION != 0 {
             tool_data.twist = Some(pen_info.rotation as u16);

@@ -36,7 +36,7 @@ impl CustomCursor {
             CustomCursorSource::Image(cursor_image) => cursor_image,
             _ => {
                 return Err(CustomCursorError::UnsupportedSource);
-            },
+            }
         };
 
         cursor_from_image(&cursor).map(Self)
@@ -44,9 +44,9 @@ impl CustomCursor {
 }
 
 pub(crate) fn image_from_icon(icon: &Icon) -> Result<Retained<NSImage>, RequestError> {
-    let rgba_icon = icon
-        .cast_ref::<RgbaIcon>()
-        .ok_or(NotSupportedError::new("Only RGBA icons can be converted to `NSImage`"))?;
+    let rgba_icon = icon.cast_ref::<RgbaIcon>().ok_or(NotSupportedError::new(
+        "Only RGBA icons can be converted to `NSImage`",
+    ))?;
 
     let width = rgba_icon.width();
     let height = rgba_icon.height();
@@ -107,7 +107,11 @@ pub(crate) fn cursor_from_image(
 
     let hotspot = NSPoint::new(cursor.hotspot_x() as f64, cursor.hotspot_y() as f64);
 
-    Ok(NSCursor::initWithImage_hotSpot(NSCursor::alloc(), &image, hotspot))
+    Ok(NSCursor::initWithImage_hotSpot(
+        NSCursor::alloc(),
+        &image,
+        hotspot,
+    ))
 }
 
 pub(crate) fn default_cursor() -> Retained<NSCursor> {
@@ -227,7 +231,10 @@ pub(crate) fn invisible_cursor() -> Retained<NSCursor> {
 
     // Cache this for efficiency
     static CURSOR: OnceLock<CustomCursor> = OnceLock::new();
-    CURSOR.get_or_init(|| CustomCursor(new_invisible())).0.clone()
+    CURSOR
+        .get_or_init(|| CustomCursor(new_invisible()))
+        .0
+        .clone()
 }
 
 #[allow(deprecated)]
@@ -253,7 +260,7 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 NSCursor::resizeRightCursor()
             }
-        },
+        }
         CursorIcon::NResize => {
             if available!(macos = 15.0) {
                 NSCursor::frameResizeCursorFromPosition_inDirections(
@@ -263,7 +270,7 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 NSCursor::resizeUpCursor()
             }
-        },
+        }
         CursorIcon::WResize => {
             if available!(macos = 15.0) {
                 NSCursor::frameResizeCursorFromPosition_inDirections(
@@ -273,7 +280,7 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 NSCursor::resizeLeftCursor()
             }
-        },
+        }
         CursorIcon::SResize => {
             if available!(macos = 15.0) {
                 NSCursor::frameResizeCursorFromPosition_inDirections(
@@ -283,7 +290,7 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 NSCursor::resizeDownCursor()
             }
-        },
+        }
         CursorIcon::EwResize => {
             if available!(macos = 15.0) {
                 NSCursor::frameResizeCursorFromPosition_inDirections(
@@ -293,7 +300,7 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 NSCursor::resizeLeftRightCursor()
             }
-        },
+        }
         CursorIcon::NsResize => {
             if available!(macos = 15.0) {
                 NSCursor::frameResizeCursorFromPosition_inDirections(
@@ -303,7 +310,7 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 NSCursor::resizeUpDownCursor()
             }
-        },
+        }
         CursorIcon::NeResize => {
             if available!(macos = 15.0) {
                 NSCursor::frameResizeCursorFromPosition_inDirections(
@@ -313,7 +320,7 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 _windowResizeNorthEastCursor()
             }
-        },
+        }
         CursorIcon::NwResize => {
             if available!(macos = 15.0) {
                 NSCursor::frameResizeCursorFromPosition_inDirections(
@@ -323,7 +330,7 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 _windowResizeNorthWestCursor()
             }
-        },
+        }
         CursorIcon::SeResize => {
             if available!(macos = 15.0) {
                 NSCursor::frameResizeCursorFromPosition_inDirections(
@@ -333,7 +340,7 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 _windowResizeSouthEastCursor()
             }
-        },
+        }
         CursorIcon::SwResize => {
             if available!(macos = 15.0) {
                 NSCursor::frameResizeCursorFromPosition_inDirections(
@@ -343,7 +350,7 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 _windowResizeSouthWestCursor()
             }
-        },
+        }
         CursorIcon::NeswResize => {
             if available!(macos = 15.0) {
                 NSCursor::frameResizeCursorFromPosition_inDirections(
@@ -353,7 +360,7 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 _windowResizeNorthEastSouthWestCursor()
             }
-        },
+        }
         CursorIcon::NwseResize => {
             if available!(macos = 15.0) {
                 NSCursor::frameResizeCursorFromPosition_inDirections(
@@ -363,35 +370,35 @@ pub(crate) fn cursor_from_icon(icon: CursorIcon) -> Retained<NSCursor> {
             } else {
                 _windowResizeNorthWestSouthEastCursor()
             }
-        },
+        }
         CursorIcon::ColResize => {
             if available!(macos = 15.0) {
                 NSCursor::columnResizeCursor()
             } else {
                 NSCursor::resizeLeftRightCursor()
             }
-        },
+        }
         CursorIcon::RowResize => {
             if available!(macos = 15.0) {
                 NSCursor::rowResizeCursor()
             } else {
                 NSCursor::resizeUpDownCursor()
             }
-        },
+        }
         CursorIcon::ZoomIn => {
             if available!(macos = 15.0) {
                 NSCursor::zoomInCursor()
             } else {
                 _zoomInCursor()
             }
-        },
+        }
         CursorIcon::ZoomOut => {
             if available!(macos = 15.0) {
                 NSCursor::zoomOutCursor()
             } else {
                 _zoomOutCursor()
             }
-        },
+        }
         CursorIcon::Help => _helpCursor(),
         // This is the wrong semantics for `Wait`, but it's the same as
         // what's used in Safari and Chrome.

@@ -98,10 +98,10 @@ impl EventProcessor {
             match request {
                 ImeRequest::Area(window_id, x, y, w, h) => {
                     ime.send_xim_area(window_id, x, y, w, h);
-                },
+                }
                 ImeRequest::Allow(window_id, allowed) => {
                     ime.set_ime_allowed(window_id, allowed);
-                },
+                }
             }
         }
 
@@ -113,19 +113,19 @@ impl EventProcessor {
                 ImeEvent::Start => {
                     self.is_composing = true;
                     WindowEvent::Ime(Ime::Preedit("".to_owned(), None))
-                },
+                }
                 ImeEvent::Update(text, position) if self.is_composing => {
                     WindowEvent::Ime(Ime::Preedit(text, Some((position, position))))
-                },
+                }
                 ImeEvent::End => {
                     self.is_composing = false;
                     // Issue empty preedit on `Done`.
                     WindowEvent::Ime(Ime::Preedit(String::new(), None))
-                },
+                }
                 ImeEvent::Disabled => {
                     self.is_composing = false;
                     WindowEvent::Ime(Ime::Disabled)
-                },
+                }
                 _ => continue,
             };
 
@@ -205,7 +205,7 @@ impl EventProcessor {
                 };
 
                 self.xinput_key_input(xev.as_mut(), state, app);
-            },
+            }
             xlib::GenericEvent => {
                 let xev: GenericEventCookie =
                     match GenericEventCookie::from_event(self.target.xconn.clone(), *xev) {
@@ -226,33 +226,33 @@ impl EventProcessor {
                         let xev: &XIDeviceEvent = unsafe { xev.as_event() };
                         self.update_mods_from_xinput2_event(&xev.mods, &xev.group, false, app);
                         self.xinput2_button_input(xev, state, app);
-                    },
+                    }
                     xinput2::XI_Motion => {
                         let xev: &XIDeviceEvent = unsafe { xev.as_event() };
                         self.update_mods_from_xinput2_event(&xev.mods, &xev.group, false, app);
                         self.xinput2_mouse_motion(xev, app);
-                    },
+                    }
                     xinput2::XI_Enter => {
                         let xev: &XIEnterEvent = unsafe { xev.as_event() };
                         self.xinput2_mouse_enter(xev, app);
-                    },
+                    }
                     xinput2::XI_Leave => {
                         let xev: &XILeaveEvent = unsafe { xev.as_event() };
                         self.update_mods_from_xinput2_event(&xev.mods, &xev.group, false, app);
                         self.xinput2_mouse_left(xev, app);
-                    },
+                    }
                     xinput2::XI_FocusIn => {
                         let xev: &XIFocusInEvent = unsafe { xev.as_event() };
                         self.xinput2_focused(xev, app);
-                    },
+                    }
                     xinput2::XI_FocusOut => {
                         let xev: &XIFocusOutEvent = unsafe { xev.as_event() };
                         self.xinput2_unfocused(xev, app);
-                    },
+                    }
                     xinput2::XI_TouchBegin | xinput2::XI_TouchUpdate | xinput2::XI_TouchEnd => {
                         let xev: &XIDeviceEvent = unsafe { xev.as_event() };
                         self.xinput2_touch(xev, evtype, app);
-                    },
+                    }
                     xinput2::XI_RawButtonPress | xinput2::XI_RawButtonRelease => {
                         let state = match evtype {
                             xinput2::XI_RawButtonPress => ElementState::Pressed,
@@ -262,11 +262,11 @@ impl EventProcessor {
 
                         let xev: &XIRawEvent = unsafe { xev.as_event() };
                         self.xinput2_raw_button_input(xev, state, app);
-                    },
+                    }
                     xinput2::XI_RawMotion => {
                         let xev: &XIRawEvent = unsafe { xev.as_event() };
                         self.xinput2_raw_mouse_motion(xev, app);
-                    },
+                    }
                     xinput2::XI_RawKeyPress | xinput2::XI_RawKeyRelease => {
                         let state = match evtype {
                             xinput2::XI_RawKeyPress => ElementState::Pressed,
@@ -276,15 +276,15 @@ impl EventProcessor {
 
                         let xev: &xinput2::XIRawEvent = unsafe { xev.as_event() };
                         self.xinput2_raw_key_input(xev, state, app);
-                    },
+                    }
 
                     xinput2::XI_HierarchyChanged => {
                         let xev: &XIHierarchyEvent = unsafe { xev.as_event() };
                         self.xinput2_hierarchy_changed(xev);
-                    },
-                    _ => {},
+                    }
+                    _ => {}
                 }
-            },
+            }
             _ => {
                 if event_type == self.xkbext.first_event as _ {
                     let xev: &XkbAnyEvent = unsafe { &*(xev as *const _ as *const XkbAnyEvent) };
@@ -298,7 +298,7 @@ impl EventProcessor {
                         unsafe { &*(xev as *const _ as *const XFixesSelectionNotifyEvent) };
                     self.xfixes_selection_notify(xev);
                 }
-            },
+            }
         }
     }
 
@@ -342,7 +342,10 @@ impl EventProcessor {
             let atoms = self.target.x_connection().atoms();
 
             for info in info.iter() {
-                devices.insert(mkdid(info.deviceid as xinput::DeviceId), Device::new(info, atoms));
+                devices.insert(
+                    mkdid(info.deviceid as xinput::DeviceId),
+                    Device::new(info, atoms),
+                );
             }
         }
     }
@@ -412,16 +415,18 @@ impl EventProcessor {
         }
 
         if xev.data.get_long(0) as xproto::Atom == self.target.net_wm_sync_request {
-            let sync_counter_id = match self
-                .with_window(xev.window as xproto::Window, |window| window.sync_counter_id())
-            {
+            let sync_counter_id = match self.with_window(xev.window as xproto::Window, |window| {
+                window.sync_counter_id()
+            }) {
                 Some(Some(sync_counter_id)) => sync_counter_id.get(),
                 _ => return,
             };
 
             #[cfg(target_pointer_width = "32")]
-            let (lo, hi) =
-                (bytemuck::cast::<c_long, u32>(xev.data.get_long(2)), xev.data.get_long(3));
+            let (lo, hi) = (
+                bytemuck::cast::<c_long, u32>(xev.data.get_long(2)),
+                xev.data.get_long(3),
+            );
 
             #[cfg(not(target_pointer_width = "32"))]
             let (lo, hi) = (
@@ -467,13 +472,17 @@ impl EventProcessor {
                     Default::default()
                 };
 
-                dnd.init_state(version, source_window, window, types.into()).transfer_id
+                dnd.init_state(version, source_window, window, types.into())
+                    .transfer_id
             };
 
             app.window_event(
                 &self.target,
                 window_id,
-                WindowEvent::DragEntered { id: transfer_id, position: None },
+                WindowEvent::DragEntered {
+                    id: transfer_id,
+                    position: None,
+                },
             );
             return;
         }
@@ -526,7 +535,11 @@ impl EventProcessor {
                     dnd.send_status(
                         window,
                         source_window,
-                        if state.accepted { DndState::Accepted } else { DndState::Rejected },
+                        if state.accepted {
+                            DndState::Accepted
+                        } else {
+                            DndState::Rejected
+                        },
                     )
                     .expect("Failed to send `XdndStatus` message.");
                 }
@@ -540,10 +553,10 @@ impl EventProcessor {
                 WindowEvent::DragPosition {
                     id: transfer_id,
                     position: PhysicalPosition::new(coords.dst_x as f64, coords.dst_y as f64),
-                    // `Copy` is the default. Other actions are possible in X11, but the specification
-                    // does not properly explain how to implement them (only giving a vague description
-                    // of `XdndMove`). For simplicity's sake, we simply do not implement non-copy drag
-                    // on X11.
+                    // `Copy` is the default. Other actions are possible in X11, but the
+                    // specification does not properly explain how to implement them (only giving a
+                    // vague description of `XdndMove`). For simplicity's sake, we simply do not
+                    // implement non-copy drag on X11.
                     // See https://www.freedesktop.org/wiki/Specifications/XDND/
                     proposed_action: Some(DndAction::Copy),
                 },
@@ -582,8 +595,9 @@ impl EventProcessor {
 
             let mut dnd = self.target.data_transfer_state.borrow_mut();
 
-            if let Some(state) =
-                dnd.state_mut().filter(|state| !state.pending_fetch_types.is_empty())
+            if let Some(state) = dnd
+                .state_mut()
+                .filter(|state| !state.pending_fetch_types.is_empty())
             {
                 state.finished = Some((window, source_window));
             } else {
@@ -604,7 +618,9 @@ impl EventProcessor {
             app.window_event(
                 &self.target,
                 window_id,
-                WindowEvent::DragLeft { id: state.transfer_id },
+                WindowEvent::DragLeft {
+                    id: state.transfer_id,
+                },
             );
         }
     }
@@ -649,7 +665,9 @@ impl EventProcessor {
         let atoms = self.target.x_connection().atoms();
 
         // Set the timestamp.
-        self.target.x_connection().set_timestamp(xev.time as xproto::Timestamp);
+        self.target
+            .x_connection()
+            .set_timestamp(xev.time as xproto::Timestamp);
 
         // Choose the handler for the type of selection
         if xev.selection == atoms[XdndSelection] as c_ulong {
@@ -674,11 +692,16 @@ impl EventProcessor {
 
         // If the selection is not owned then clear
         if xev.owner == 0 {
-            self.target.data_transfer_state.borrow_mut().clear_clipboard(clipboard);
+            self.target
+                .data_transfer_state
+                .borrow_mut()
+                .clear_clipboard(clipboard);
             return;
         }
 
-        let Some(window) = self.target.clipboard_window() else { return };
+        let Some(window) = self.target.clipboard_window() else {
+            return;
+        };
         let mut data_transfer = self.target.data_transfer_state.borrow_mut();
         let serial = {
             // Conversion needed on 32-bit targets.
@@ -734,7 +757,7 @@ impl EventProcessor {
                 let extra_context = match (expected_type_name, found_type_name) {
                     (Some(expected), Some(found)) => {
                         format!(" (expected {expected}, found {found})")
-                    },
+                    }
                     (Some(expected), None) => format!(" (expected {expected})"),
                     (None, Some(found)) => format!(" (found {found})"),
                     (None, None) => "".to_string(),
@@ -748,12 +771,17 @@ impl EventProcessor {
             (state.transfer_id, serial, type_)
         };
 
-        let value = match self.target.data_transfer_state.borrow().read_data(xwindow, type_) {
+        let value = match self
+            .target
+            .data_transfer_state
+            .borrow()
+            .read_data(xwindow, type_)
+        {
             Ok(value) => Arc::new(value),
             Err(err) => {
                 warn!("Failed to read selection: {err}");
                 return;
-            },
+            }
         };
 
         let window_id = mkwid(xwindow);
@@ -761,7 +789,11 @@ impl EventProcessor {
         app.window_event(
             &self.target,
             window_id,
-            WindowEvent::DataTransferReceived { id: transfer_id, serial, value },
+            WindowEvent::DataTransferReceived {
+                id: transfer_id,
+                serial,
+                value,
+            },
         );
 
         let mut data_transfer = self.target.data_transfer_state.borrow_mut();
@@ -778,7 +810,9 @@ impl EventProcessor {
             // TODO: The result is stored into a property named XdndSelection. Consider using a
             // different name to avoid conflict.
             if let Err(err) =
-                self.target.xconn.convert_selection(window, selection, type_.atom(), selection)
+                self.target
+                    .xconn
+                    .convert_selection(window, selection, type_.atom(), selection)
             {
                 error!("Could not convert the dropped selection: {err}");
             }
@@ -830,7 +864,7 @@ impl EventProcessor {
                     self.target.xconn.atom_str(property)
                 );
                 return;
-            },
+            }
         };
         if property_ty == atoms[INCR] {
             data_transfer.start_incr_receiver(xev);
@@ -901,10 +935,15 @@ impl EventProcessor {
             let mut shared_state_lock = window.shared_state_lock();
 
             // We need to convert client area position to window position.
-            let frame_extents =
-                shared_state_lock.frame_extents.as_ref().cloned().unwrap_or_else(|| {
-                    let frame_extents =
-                        self.target.xconn.get_frame_extents_heuristic(xwindow, self.target.root);
+            let frame_extents = shared_state_lock
+                .frame_extents
+                .as_ref()
+                .cloned()
+                .unwrap_or_else(|| {
+                    let frame_extents = self
+                        .target
+                        .xconn
+                        .get_frame_extents_heuristic(xwindow, self.target.root);
                     shared_state_lock.frame_extents = Some(frame_extents.clone());
                     frame_extents
                 });
@@ -926,8 +965,9 @@ impl EventProcessor {
             // If we don't use the existing adjusted value when available, then the user can screw
             // up the resizing by dragging across monitors *without* dropping the
             // window.
-            let (width, height) =
-                shared_state_lock.dpi_adjusted.unwrap_or((xev.width as u32, xev.height as u32));
+            let (width, height) = shared_state_lock
+                .dpi_adjusted
+                .unwrap_or((xev.width as u32, xev.height as u32));
 
             let last_scale_factor = shared_state_lock.last_monitor.scale_factor;
             let new_scale_factor = {
@@ -1046,7 +1086,9 @@ impl EventProcessor {
         // The purpose of it is to deliver initial focused state of the newly created
         // window, given that we can't rely on `CreateNotify`, due to it being not
         // sent.
-        let focus = self.with_window(window, |window| window.has_focus()).unwrap_or_default();
+        let focus = self
+            .with_window(window, |window| window.has_focus())
+            .unwrap_or_default();
         app.window_event(&self.target, window_id, WindowEvent::Focused(focus));
     }
 
@@ -1056,7 +1098,10 @@ impl EventProcessor {
 
         // In the event that the window's been destroyed without being dropped first, we
         // cleanup again here.
-        self.target.windows.borrow_mut().remove(&WindowId::from_raw(window as _));
+        self.target
+            .windows
+            .borrow_mut()
+            .remove(&WindowId::from_raw(window as _));
 
         // Since all XIM stuff needs to happen from the same thread, we destroy the input
         // context here instead of when dropping the window.
@@ -1079,10 +1124,18 @@ impl EventProcessor {
             self.process_dpi_change(app);
         }
 
-        if let Some(data) = self.target.data_transfer_state.get_mut().check_incr_receive_data(xev) {
+        if let Some(data) = self
+            .target
+            .data_transfer_state
+            .get_mut()
+            .check_incr_receive_data(xev)
+        {
             app.window_event(&self.target, data.window(), data.into_event());
         }
-        self.target.data_transfer_state.get_mut().check_incr_send_data(xev);
+        self.target
+            .data_transfer_state
+            .get_mut()
+            .check_incr_send_data(xev);
     }
 
     fn visibility_notify(&self, xev: &XVisibilityEvent, app: &mut dyn ApplicationHandler) {
@@ -1114,7 +1167,9 @@ impl EventProcessor {
         app: &mut dyn ApplicationHandler,
     ) {
         // Set the timestamp.
-        self.target.xconn.set_timestamp(xev.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(xev.time as xproto::Timestamp);
 
         let window = match self.active_window {
             Some(window) => window,
@@ -1135,8 +1190,11 @@ impl EventProcessor {
         // Only keys that can repeat should change the held_key_press state since a
         // continuously held repeatable key may continue repeating after the press of a
         // non-repeatable key.
-        let key_repeats =
-            self.xkb_context.keymap_mut().map(|k| k.key_repeats(keycode)).unwrap_or(false);
+        let key_repeats = self
+            .xkb_context
+            .keymap_mut()
+            .map(|k| k.key_repeats(keycode))
+            .unwrap_or(false);
         let repeat = if key_repeats {
             let is_latest_held = self.held_key_press == Some(keycode);
 
@@ -1159,12 +1217,16 @@ impl EventProcessor {
         // NOTE: When the modifier was captured by the XFilterEvents the modifiers for the modifier
         // itself are out of sync due to XkbState being delivered before XKeyEvent, since it's
         // being replayed by the XIM, thus we should replay ourselves.
-        let replay = if let Some(position) =
-            self.xfiltered_modifiers.iter().rev().position(|&s| s == xev.keycode as u8)
+        let replay = if let Some(position) = self
+            .xfiltered_modifiers
+            .iter()
+            .rev()
+            .position(|&s| s == xev.keycode as u8)
         {
             // We don't have to replay modifiers pressed before the current event if some events
             // were not forwarded to us, since their state is irrelevant.
-            self.xfiltered_modifiers.resize(self.xfiltered_modifiers.len() - 1 - position, 0);
+            self.xfiltered_modifiers
+                .resize(self.xfiltered_modifiers.len() - 1 - position, 0);
             true
         } else {
             false
@@ -1183,8 +1245,11 @@ impl EventProcessor {
 
             if let Some(mut key_processor) = self.xkb_context.key_context() {
                 let event = key_processor.process_key_event(keycode, state, repeat);
-                let event =
-                    WindowEvent::KeyboardInput { device_id: None, event, is_synthetic: false };
+                let event = WindowEvent::KeyboardInput {
+                    device_id: None,
+                    event,
+                    is_synthetic: false,
+                };
                 app.window_event(&self.target, window_id, event);
             }
 
@@ -1196,8 +1261,11 @@ impl EventProcessor {
             return;
         }
 
-        if let Some(ic) =
-            self.target.ime.as_ref().and_then(|ime| ime.borrow().get_context(window as XWindow))
+        if let Some(ic) = self
+            .target
+            .ime
+            .as_ref()
+            .and_then(|ime| ime.borrow().get_context(window as XWindow))
         {
             let written = self.target.xconn.lookup_utf8(ic, xev);
             if !written.is_empty() {
@@ -1246,7 +1314,9 @@ impl EventProcessor {
         let device_id = Some(mkdid(event.deviceid as xinput::DeviceId));
 
         // Set the timestamp.
-        self.target.xconn.set_timestamp(event.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(event.time as xproto::Timestamp);
 
         let Some(DeviceType::Mouse) = self
             .devices
@@ -1337,7 +1407,9 @@ impl EventProcessor {
 
     fn xinput2_mouse_motion(&self, event: &XIDeviceEvent, app: &mut dyn ApplicationHandler) {
         // Set the timestamp.
-        self.target.xconn.set_timestamp(event.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(event.time as xproto::Timestamp);
 
         let Some(DeviceType::Mouse) = self
             .devices
@@ -1391,8 +1463,10 @@ impl EventProcessor {
 
             let x = unsafe { *value };
 
-            if let Some(&mut (_, ref mut info)) =
-                physical_device.scroll_axes.iter_mut().find(|&&mut (axis, _)| axis == i as _)
+            if let Some(&mut (_, ref mut info)) = physical_device
+                .scroll_axes
+                .iter_mut()
+                .find(|&&mut (axis, _)| axis == i as _)
             {
                 let delta = (x - info.position) / info.increment;
                 info.position = x;
@@ -1400,7 +1474,7 @@ impl EventProcessor {
                 let delta = match info.orientation {
                     ScrollOrientation::Horizontal => {
                         MouseScrollDelta::LineDelta(-delta as f32, 0.0)
-                    },
+                    }
                     ScrollOrientation::Vertical => MouseScrollDelta::LineDelta(0.0, -delta as f32),
                 };
 
@@ -1423,7 +1497,9 @@ impl EventProcessor {
 
     fn xinput2_mouse_enter(&self, event: &XIEnterEvent, app: &mut dyn ApplicationHandler) {
         // Set the timestamp.
-        self.target.xconn.set_timestamp(event.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(event.time as xproto::Timestamp);
 
         let window = event.event as xproto::Window;
         let window_id = mkwid(window);
@@ -1464,7 +1540,9 @@ impl EventProcessor {
         let window = event.event as xproto::Window;
 
         // Set the timestamp.
-        self.target.xconn.set_timestamp(event.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(event.time as xproto::Timestamp);
 
         // Leave, FocusIn, and FocusOut can be received by a window that's already
         // been destroyed, which the user presumably doesn't want to deal with.
@@ -1484,10 +1562,14 @@ impl EventProcessor {
         let window = xev.event as xproto::Window;
 
         // Set the timestamp.
-        self.target.xconn.set_timestamp(xev.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(xev.time as xproto::Timestamp);
 
         if let Some(ime) = self.target.ime.as_ref() {
-            ime.borrow_mut().focus(xev.event).expect("Failed to focus input context");
+            ime.borrow_mut()
+                .focus(xev.event)
+                .expect("Failed to focus input context");
         }
 
         if self.active_window == Some(window) {
@@ -1539,14 +1621,18 @@ impl EventProcessor {
         let window = xev.event as xproto::Window;
 
         // Set the timestamp.
-        self.target.xconn.set_timestamp(xev.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(xev.time as xproto::Timestamp);
 
         if !self.window_exists(window) {
             return;
         }
 
         if let Some(ime) = self.target.ime.as_ref() {
-            ime.borrow_mut().unfocus(xev.event).expect("Failed to unfocus input context");
+            ime.borrow_mut()
+                .unfocus(xev.event)
+                .expect("Failed to unfocus input context");
         }
 
         if self.active_window.take() == Some(window) {
@@ -1584,7 +1670,9 @@ impl EventProcessor {
 
     fn xinput2_touch(&mut self, xev: &XIDeviceEvent, phase: i32, app: &mut dyn ApplicationHandler) {
         // Set the timestamp.
-        self.target.xconn.set_timestamp(xev.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(xev.time as xproto::Timestamp);
 
         let window = xev.event as xproto::Window;
         if self.window_exists(window) {
@@ -1623,27 +1711,36 @@ impl EventProcessor {
                         primary: is_first_touch,
                         state: ElementState::Pressed,
                         position,
-                        button: ButtonSource::Touch { finger_id, force: None },
+                        button: ButtonSource::Touch {
+                            finger_id,
+                            force: None,
+                        },
                         is_macos_activation_click: false,
                     };
                     app.window_event(&self.target, window_id, event);
-                },
+                }
                 xinput2::XI_TouchUpdate => {
                     let event = WindowEvent::PointerMoved {
                         device_id,
                         primary: is_first_touch,
                         position,
-                        source: PointerSource::Touch { finger_id, force: None },
+                        source: PointerSource::Touch {
+                            finger_id,
+                            force: None,
+                        },
                     };
                     app.window_event(&self.target, window_id, event);
-                },
+                }
                 xinput2::XI_TouchEnd => {
                     let event = WindowEvent::PointerButton {
                         device_id,
                         primary: is_first_touch,
                         state: ElementState::Released,
                         position,
-                        button: ButtonSource::Touch { finger_id, force: None },
+                        button: ButtonSource::Touch {
+                            finger_id,
+                            force: None,
+                        },
                         is_macos_activation_click: false,
                     };
                     app.window_event(&self.target, window_id, event);
@@ -1654,7 +1751,7 @@ impl EventProcessor {
                         kind: PointerKind::Touch(finger_id),
                     };
                     app.window_event(&self.target, window_id, event);
-                },
+                }
                 _ => unreachable!(),
             }
         }
@@ -1667,17 +1764,28 @@ impl EventProcessor {
         app: &mut dyn ApplicationHandler,
     ) {
         // Set the timestamp.
-        self.target.xconn.set_timestamp(xev.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(xev.time as xproto::Timestamp);
 
         if xev.flags & xinput2::XIPointerEmulated == 0 {
-            let event = DeviceEvent::Button { state, button: xev.detail as u32 };
-            app.device_event(&self.target, Some(mkdid(xev.deviceid as xinput::DeviceId)), event);
+            let event = DeviceEvent::Button {
+                state,
+                button: xev.detail as u32,
+            };
+            app.device_event(
+                &self.target,
+                Some(mkdid(xev.deviceid as xinput::DeviceId)),
+                event,
+            );
         }
     }
 
     fn xinput2_raw_mouse_motion(&self, xev: &XIRawEvent, app: &mut dyn ApplicationHandler) {
         // Set the timestamp.
-        self.target.xconn.set_timestamp(xev.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(xev.time as xproto::Timestamp);
 
         let did = Some(mkdid(xev.deviceid as xinput::DeviceId));
         let mask =
@@ -1698,7 +1806,7 @@ impl EventProcessor {
                 1 => mouse_delta.set_y(x),
                 2 => scroll_delta.set_x(x as f32),
                 3 => scroll_delta.set_y(x as f32),
-                _ => {},
+                _ => {}
             }
 
             value = unsafe { value.offset(1) };
@@ -1714,7 +1822,11 @@ impl EventProcessor {
         };
 
         if let Some(mouse_delta) = mouse_delta.consume() {
-            app.device_event(&self.target, did, DeviceEvent::PointerMotion { delta: mouse_delta });
+            app.device_event(
+                &self.target,
+                did,
+                DeviceEvent::PointerMotion { delta: mouse_delta },
+            );
         }
 
         if let Some(scroll_delta) = scroll_delta.consume() {
@@ -1732,7 +1844,9 @@ impl EventProcessor {
         app: &mut dyn ApplicationHandler,
     ) {
         // Set the timestamp.
-        self.target.xconn.set_timestamp(xev.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(xev.time as xproto::Timestamp);
 
         let device_id = Some(mkdid(xev.sourceid as xinput::DeviceId));
         let keycode = xev.detail as u32;
@@ -1741,13 +1855,18 @@ impl EventProcessor {
         }
         let physical_key = xkb::raw_keycode_to_physicalkey(keycode);
 
-        let event = DeviceEvent::Key(RawKeyEvent { physical_key, state });
+        let event = DeviceEvent::Key(RawKeyEvent {
+            physical_key,
+            state,
+        });
         app.device_event(&self.target, device_id, event);
     }
 
     fn xinput2_hierarchy_changed(&mut self, xev: &XIHierarchyEvent) {
         // Set the timestamp.
-        self.target.xconn.set_timestamp(xev.time as xproto::Timestamp);
+        self.target
+            .xconn
+            .set_timestamp(xev.time as xproto::Timestamp);
         let infos = unsafe { slice::from_raw_parts(xev.info, xev.num_info as usize) };
         for info in infos {
             if 0 != info.flags & (xinput2::XISlaveAdded | xinput2::XIMasterAdded) {
@@ -1765,7 +1884,9 @@ impl EventProcessor {
                 let xev = unsafe { &*(xev as *const _ as *const xlib::XkbNewKeyboardNotifyEvent) };
 
                 // Set the timestamp.
-                self.target.xconn.set_timestamp(xev.time as xproto::Timestamp);
+                self.target
+                    .xconn
+                    .set_timestamp(xev.time as xproto::Timestamp);
 
                 let keycodes_changed_flag = 0x1;
                 let geometry_changed_flag = 0x1 << 1;
@@ -1790,7 +1911,7 @@ impl EventProcessor {
                         self.send_modifiers(window_id, mods, true, app);
                     }
                 }
-            },
+            }
             xlib::XkbMapNotify => {
                 let xcb = self.target.xconn.xcb_connection().get_raw_xcb_connection();
                 self.xkb_context.set_keymap_from_x11(xcb);
@@ -1804,12 +1925,14 @@ impl EventProcessor {
                     let mods = state.modifiers().into();
                     self.send_modifiers(window_id, mods, true, app);
                 }
-            },
+            }
             xlib::XkbStateNotify => {
                 let xev = unsafe { &*(xev as *const _ as *const xlib::XkbStateNotifyEvent) };
 
                 // Set the timestamp.
-                self.target.xconn.set_timestamp(xev.time as xproto::Timestamp);
+                self.target
+                    .xconn
+                    .set_timestamp(xev.time as xproto::Timestamp);
 
                 if let Some(state) = self.xkb_context.state_mut() {
                     state.update_modifiers(
@@ -1829,8 +1952,8 @@ impl EventProcessor {
                     let mods = state.modifiers().into();
                     self.send_modifiers(window_id, mods, true, app);
                 }
-            },
-            _ => {},
+            }
+            _ => {}
         }
     }
 
@@ -1941,13 +2064,22 @@ impl EventProcessor {
 
         // Build the XKB modifiers from the regular state.
         let mut depressed = 0u32;
-        if let Some(shift) = mods_indices.shift.filter(|_| ModMask::SHIFT.intersects(state)) {
+        if let Some(shift) = mods_indices
+            .shift
+            .filter(|_| ModMask::SHIFT.intersects(state))
+        {
             depressed |= 1 << shift;
         }
-        if let Some(caps) = mods_indices.caps.filter(|_| ModMask::LOCK.intersects(state)) {
+        if let Some(caps) = mods_indices
+            .caps
+            .filter(|_| ModMask::LOCK.intersects(state))
+        {
             depressed |= 1 << caps;
         }
-        if let Some(ctrl) = mods_indices.ctrl.filter(|_| ModMask::CONTROL.intersects(state)) {
+        if let Some(ctrl) = mods_indices
+            .ctrl
+            .filter(|_| ModMask::CONTROL.intersects(state))
+        {
             depressed |= 1 << ctrl;
         }
         if let Some(alt) = mods_indices.alt.filter(|_| ModMask::M1.intersects(state)) {
@@ -2013,15 +2145,27 @@ impl EventProcessor {
             None => return,
         };
 
-        for keycode in target.xconn.query_keymap().into_iter().filter(|k| *k >= KEYCODE_OFFSET) {
+        for keycode in target
+            .xconn
+            .query_keymap()
+            .into_iter()
+            .filter(|k| *k >= KEYCODE_OFFSET)
+        {
             let event = key_processor.process_key_event(keycode as u32, state, false);
-            let event = WindowEvent::KeyboardInput { device_id: None, event, is_synthetic: true };
+            let event = WindowEvent::KeyboardInput {
+                device_id: None,
+                event,
+                is_synthetic: true,
+            };
             app.window_event(target, window_id, event);
         }
     }
 
     fn process_dpi_change(&self, app: &mut dyn ApplicationHandler) {
-        self.target.xconn.reload_database().expect("failed to reload Xft database");
+        self.target
+            .xconn
+            .reload_database()
+            .expect("failed to reload Xft database");
 
         // In the future, it would be quite easy to emit monitor hotplug events.
         let prev_list = {
@@ -2032,7 +2176,11 @@ impl EventProcessor {
             }
         };
 
-        let new_list = self.target.xconn.available_monitors().expect("Failed to get monitor list");
+        let new_list = self
+            .target
+            .xconn
+            .available_monitors()
+            .expect("Failed to get monitor list");
         for new_monitor in new_list {
             // Previous list may be empty, in case of disconnecting and
             // reconnecting the only one monitor. We still need to emit events in
@@ -2042,7 +2190,13 @@ impl EventProcessor {
                 .find(|prev_monitor| prev_monitor.name == new_monitor.name)
                 .map(|prev_monitor| prev_monitor.scale_factor);
             if Some(new_monitor.scale_factor) != maybe_prev_scale_factor {
-                for window in self.target.windows.borrow().values().filter_map(|w| w.upgrade()) {
+                for window in self
+                    .target
+                    .windows
+                    .borrow()
+                    .values()
+                    .filter_map(|w| w.upgrade())
+                {
                     window.refresh_dpi_for_monitor(
                         &new_monitor,
                         maybe_prev_scale_factor,
@@ -2066,13 +2220,13 @@ fn is_first_touch(first: &mut Option<u32>, num: &mut u32, id: u32, phase: i32) -
                 *first = Some(id);
             }
             *num += 1;
-        },
+        }
         xinput2::XI_TouchEnd => {
             if *first == Some(id) {
                 *first = None;
             }
             *num = num.saturating_sub(1);
-        },
+        }
         _ => (),
     }
 

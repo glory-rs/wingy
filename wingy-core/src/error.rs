@@ -27,7 +27,7 @@ impl fmt::Display for EventLoopError {
                     "EventLoop can't be recreated, only a single instance of it is supported (for \
                      cross-platform compatibility)"
                 )
-            },
+            }
             Self::Os(err) => err.fmt(f),
             Self::ExitFailure(status) => write!(f, "Exit Failure: {status}"),
             Self::NotSupported(err) => err.fmt(f),
@@ -37,7 +37,11 @@ impl fmt::Display for EventLoopError {
 
 impl Error for EventLoopError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
-        if let Self::Os(err) = self { err.source() } else { None }
+        if let Self::Os(err) = self {
+            err.source()
+        } else {
+            None
+        }
     }
 }
 
@@ -71,14 +75,18 @@ impl Display for CreateWindowError {
             Self::PopupNotSupported => write!(f, "WindowType::Popup is not supported"),
             Self::InvalidAttribute(InvalidInput { reason }) => {
                 write!(f, "Invalid WindowAttributes: {reason}")
-            },
+            }
             Self::Os(err) => err.fmt(f),
         }
     }
 }
 impl Error for CreateWindowError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
-        if let Self::Os(err) = self { err.source() } else { None }
+        if let Self::Os(err) = self {
+            err.source()
+        } else {
+            None
+        }
     }
 }
 
@@ -114,7 +122,7 @@ impl Display for TransferError {
             Self::NotSupported(err) => err.fmt(f),
             Self::UnknownTransfer(id) => {
                 write!(f, "Unknown data transfer with ID {}", id.into_raw())
-            },
+            }
             Self::Failed => write!(f, "Transfer request failed"),
             Self::Os(err) => err.fmt(f),
         }
@@ -122,7 +130,11 @@ impl Display for TransferError {
 }
 impl Error for TransferError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
-        if let Self::Os(err) = self { err.source() } else { None }
+        if let Self::Os(err) = self {
+            err.source()
+        } else {
+            None
+        }
     }
 }
 impl From<NotSupportedError> for TransferError {
@@ -155,14 +167,18 @@ impl Display for CustomCursorError {
             Self::NotSupported => write!(f, "create_custom_cursor is not supported"),
             Self::UnsupportedSource => {
                 write!(f, "the provided CustomCursorSource is not supported")
-            },
+            }
             Self::Os(err) => err.fmt(f),
         }
     }
 }
 impl Error for CustomCursorError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
-        if let Self::Os(err) = self { err.source() } else { None }
+        if let Self::Os(err) = self {
+            err.source()
+        } else {
+            None
+        }
     }
 }
 
@@ -192,7 +208,11 @@ impl Display for RequestError {
 }
 impl Error for RequestError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
-        if let Self::Os(err) = self { err.source() } else { None }
+        if let Self::Os(err) = self {
+            err.source()
+        } else {
+            None
+        }
     }
 }
 
@@ -281,13 +301,20 @@ impl OsError {
         file: &'static str,
         error: impl Into<Box<dyn Error + Send + Sync + 'static>>,
     ) -> Self {
-        Self { line, file, error: error.into() }
+        Self {
+            line,
+            file,
+            error: error.into(),
+        }
     }
 }
 
 impl Display for OsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.pad(&format!("os error at {}:{}: {}", self.file, self.line, self.error))
+        f.pad(&format!(
+            "os error at {}:{}: {}",
+            self.file, self.line, self.error
+        ))
     }
 }
 impl Error for OsError {

@@ -116,7 +116,11 @@ impl fmt::Debug for Runner {
 
 impl Runner {
     pub fn new(app: Box<dyn ApplicationHandler>, event_loop: ActiveEventLoop) -> Self {
-        Runner { state: State::Init, app, event_loop }
+        Runner {
+            state: State::Init,
+            app,
+            event_loop,
+        }
     }
 
     /// Returns the corresponding `StartCause` for the current `state`, or `None`
@@ -125,9 +129,13 @@ impl Runner {
         Some(match self.state {
             State::Init => StartCause::Init,
             State::Poll { .. } => StartCause::Poll,
-            State::Wait { start } => StartCause::WaitCancelled { start, requested_resume: None },
-            State::WaitUntil { start, end, .. } => {
-                StartCause::WaitCancelled { start, requested_resume: Some(end) }
+            State::Wait { start } => StartCause::WaitCancelled {
+                start,
+                requested_resume: None,
+            },
+            State::WaitUntil { start, end, .. } => StartCause::WaitCancelled {
+                start,
+                requested_resume: Some(end),
             },
             State::Exit => return None,
         })
@@ -138,8 +146,12 @@ impl Runner {
             Event::NewEvents(cause) => self.app.new_events(&self.event_loop, cause),
             Event::WindowEvent { window_id, event } => {
                 self.app.window_event(&self.event_loop, window_id, event)
-            },
-            Event::ScaleChange { canvas, size, scale } => {
+            }
+            Event::ScaleChange {
+                canvas,
+                size,
+                scale,
+            } => {
                 if let Some(canvas) = canvas.upgrade() {
                     canvas.handle_scale_change(
                         runner,
@@ -150,10 +162,10 @@ impl Runner {
                         scale,
                     )
                 }
-            },
+            }
             Event::DeviceEvent { device_id, event } => {
                 self.app.device_event(&self.event_loop, device_id, event)
-            },
+            }
             Event::UserWakeUp => self.app.proxy_wake_up(&self.event_loop),
             Event::Suspended => self.app.suspended(&self.event_loop),
             Event::Resumed => self.app.resumed(&self.event_loop),
@@ -327,7 +339,10 @@ impl Shared {
 
                     runner.send_event(Event::DeviceEvent {
                         device_id,
-                        event: DeviceEvent::Button { button: button.into(), state },
+                        event: DeviceEvent::Button {
+                            button: button.into(),
+                            state,
+                        },
                     });
 
                     return;
@@ -337,11 +352,15 @@ impl Shared {
                 let mut delta = backend::event::MouseDelta::init(&navigator, &event);
                 runner.send_events(backend::event::pointer_move_event(event).map(
                     |event: web_sys::PointerEvent| {
-                        let delta = delta.delta(&event).to_physical(backend::scale_factor(&window));
+                        let delta = delta
+                            .delta(&event)
+                            .to_physical(backend::scale_factor(&window));
 
                         Event::DeviceEvent {
                             device_id,
-                            event: DeviceEvent::PointerMotion { delta: (delta.x, delta.y) },
+                            event: DeviceEvent::PointerMotion {
+                                delta: (delta.x, delta.y),
+                            },
                         }
                     },
                 ));
@@ -472,7 +491,9 @@ impl Shared {
     // This is used to differentiate windows when handling events
     pub fn generate_id(&self) -> usize {
         let id = self.0.id.get();
-        self.0.id.set(id.checked_add(1).expect("exhausted `WindowId`"));
+        self.0
+            .id
+            .set(id.checked_add(1).expect("exhausted `WindowId`"));
 
         id
     }
@@ -499,8 +520,10 @@ impl Shared {
     // Run the logic for waking from a WaitUntil, which involves clearing the queue
     // Generally there shouldn't be events built up when this is called
     pub fn resume_time_reached(&self, start: Instant, requested_resume: Instant) {
-        let start_cause =
-            Event::NewEvents(StartCause::ResumeTimeReached { start, requested_resume });
+        let start_cause = Event::NewEvents(StartCause::ResumeTimeReached {
+            start,
+            requested_resume,
+        });
         self.run_until_cleared(iter::once(start_cause));
     }
 
@@ -561,13 +584,13 @@ impl Shared {
             // The runner still hasn't been attached: queue this event and wait for it to be
             Ok(RunnerEnum::Pending | RunnerEnum::Initializing(_)) => {
                 process_immediately = false;
-            },
+            }
             // Some other code is mutating the runner, which most likely means
             // the event loop is running and busy. So we queue this event for
             // it to be processed later.
             Err(_) => {
                 process_immediately = false;
-            },
+            }
             // This is unreachable since `self.is_closed() == true`.
             Ok(RunnerEnum::Destroyed) => unreachable!(),
         }
@@ -599,7 +622,10 @@ impl Shared {
     // `run_until_cleared`, somewhere between emitting `NewEvents` and `AboutToWait`.
     fn process_destroy_pending_windows(&self) {
         while let Some(id) = self.0.destroy_pending.borrow_mut().pop_front() {
-            self.0.all_canvases.borrow_mut().retain(|&(item_id, ..)| item_id != id);
+            self.0
+                .all_canvases
+                .borrow_mut()
+                .retain(|&(item_id, ..)| item_id != id);
             self.handle_event(Event::WindowEvent {
                 window_id: id,
                 event: wingy_core::event::WindowEvent::Destroyed,
@@ -657,7 +683,7 @@ impl Shared {
         match *self.0.runner.borrow_mut() {
             RunnerEnum::Running(ref mut runner) => {
                 runner.handle_single_event(self, event);
-            },
+            }
             // If an event is being handled without a runner somehow, add it to the event queue so
             // it will eventually be processed
             RunnerEnum::Pending => self.0.events.borrow_mut().push_back(event),
@@ -713,12 +739,18 @@ impl Shared {
                             move || cloned.poll(),
                         ),
                     }
+                }
+                ControlFlow::Wait => State::Wait {
+                    start: Instant::now(),
                 },
-                ControlFlow::Wait => State::Wait { start: Instant::now() },
                 ControlFlow::WaitUntil(end) => {
                     let start = Instant::now();
 
-                    let delay = if end <= start { Duration::from_millis(0) } else { end - start };
+                    let delay = if end <= start {
+                        Duration::from_millis(0)
+                    } else {
+                        end - start
+                    };
 
                     let cloned = self.clone();
 
@@ -732,7 +764,7 @@ impl Shared {
                             delay,
                         ),
                     }
-                },
+                }
             }
         };
 
@@ -798,9 +830,13 @@ impl Shared {
             DeviceEvents::Always => true,
             DeviceEvents::WhenFocused => {
                 self.0.all_canvases.borrow().iter().any(|(_, canvas, _)| {
-                    if let Some(canvas) = canvas.upgrade() { canvas.has_focus.get() } else { false }
+                    if let Some(canvas) = canvas.upgrade() {
+                        canvas.has_focus.get()
+                    } else {
+                        false
+                    }
                 })
-            },
+            }
             DeviceEvents::Never => false,
         }
     }
@@ -866,9 +902,19 @@ impl WeakShared {
 #[allow(clippy::enum_variant_names)]
 pub(crate) enum Event {
     NewEvents(StartCause),
-    WindowEvent { window_id: WindowId, event: WindowEvent },
-    ScaleChange { canvas: Weak<backend::Canvas>, size: PhysicalSize<u32>, scale: f64 },
-    DeviceEvent { device_id: Option<DeviceId>, event: DeviceEvent },
+    WindowEvent {
+        window_id: WindowId,
+        event: WindowEvent,
+    },
+    ScaleChange {
+        canvas: Weak<backend::Canvas>,
+        size: PhysicalSize<u32>,
+        scale: f64,
+    },
+    DeviceEvent {
+        device_id: Option<DeviceId>,
+        event: DeviceEvent,
+    },
     Suspended,
     CreateSurfaces,
     Resumed,

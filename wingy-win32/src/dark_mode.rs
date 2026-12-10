@@ -43,7 +43,11 @@ pub fn try_theme(hwnd: HWND, preferred_theme: Option<Theme>, refresh_title_bar: 
             None => should_use_dark_mode(),
         };
 
-        let theme = if is_dark_mode { Theme::Dark } else { Theme::Light };
+        let theme = if is_dark_mode {
+            Theme::Dark
+        } else {
+            Theme::Light
+        };
         let theme_name = match theme {
             Theme::Dark => DARK_THEME_NAME,
             Theme::Light => LIGHT_THEME_NAME,
@@ -164,7 +168,11 @@ fn read_dark_mode_from_registry() -> Option<bool> {
 }
 
 fn is_high_contrast() -> bool {
-    let mut hc = HIGHCONTRASTA { cbSize: 0, dwFlags: 0, lpszDefaultScheme: ptr::null_mut() };
+    let mut hc = HIGHCONTRASTA {
+        cbSize: 0,
+        dwFlags: 0,
+        lpszDefaultScheme: ptr::null_mut(),
+    };
 
     let ok = unsafe {
         SystemParametersInfoA(

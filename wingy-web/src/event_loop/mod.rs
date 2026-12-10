@@ -36,7 +36,9 @@ impl EventLoop {
             return Err(EventLoopError::RecreationAttempt);
         }
 
-        Ok(EventLoop { elw: ActiveEventLoop::new() })
+        Ok(EventLoop {
+            elw: ActiveEventLoop::new(),
+        })
     }
 
     fn allow_event_loop_recreation() {
@@ -77,7 +79,10 @@ impl EventLoop {
 
     pub fn has_detailed_monitor_permission(&self) -> HasMonitorPermissionFuture {
         HasMonitorPermissionFuture(
-            self.elw.runner.monitor().has_detailed_monitor_permission_async(),
+            self.elw
+                .runner
+                .monitor()
+                .has_detailed_monitor_permission_async(),
         )
     }
 }

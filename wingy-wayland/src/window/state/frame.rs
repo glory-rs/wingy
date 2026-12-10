@@ -49,7 +49,7 @@ impl WindowState {
             FrameCallbackState::None | FrameCallbackState::Received => {
                 self.frame_callback_state = FrameCallbackState::Requested;
                 surface.frame(&self.queue_handle, FrameCallbackData(surface.clone()));
-            },
+            }
             FrameCallbackState::Requested => (),
         }
     }
@@ -88,7 +88,7 @@ impl WindowState {
                     _ => return None,
                 };
                 xdg_toplevel.resize(seat, serial, edge);
-            },
+            }
             FrameAction::ShowMenu(x, y) => xdg_toplevel.show_window_menu(seat, serial, x, y),
             _ => (),
         };
@@ -140,7 +140,7 @@ impl WindowState {
                     // Server side decorations.
                     true
                 }
-            },
+            }
             WindowType::Popup { .. } => false, // Popup window does not have any decoration
         }
     }
@@ -149,7 +149,10 @@ impl WindowState {
     /// This is required for example when creating a popup, because as parent a xdg_surface must be
     /// passed but the frame is only a wl_surface
     pub fn content_surface_origin(&self) -> dpi::LogicalPosition<i32> {
-        self.frame.as_ref().map(|frame| frame.location().into()).unwrap_or_else(|| (0, 0).into())
+        self.frame
+            .as_ref()
+            .map(|frame| frame.location().into())
+            .unwrap_or_else(|| (0, 0).into())
     }
 
     /// Refresh the decorations frame if it's present returning whether the client should redraw.
@@ -166,7 +169,7 @@ impl WindowState {
     fn request_decoration_mode(&self, mode: Option<DecorationMode>) {
         match &self.window {
             WindowType::Window { window, .. } => window.request_decoration_mode(mode),
-            WindowType::Popup { .. } => {},
+            WindowType::Popup { .. } => {}
         }
     }
 
@@ -184,14 +187,17 @@ impl WindowState {
             WindowType::Popup { .. } => return, // Popup does not have any decoration
         };
 
-        match last_configure.as_ref().map(|configure| configure.decoration_mode) {
+        match last_configure
+            .as_ref()
+            .map(|configure| configure.decoration_mode)
+        {
             Some(DecorationMode::Server) if !self.decorate => {
                 // To disable decorations we should request client and hide the frame.
                 self.request_decoration_mode(Some(DecorationMode::Client))
-            },
+            }
             _ if self.decorate && self.prefer_csd => {
                 self.request_decoration_mode(Some(DecorationMode::Client))
-            },
+            }
             _ if self.decorate => self.request_decoration_mode(Some(DecorationMode::Server)),
             _ => (),
         }

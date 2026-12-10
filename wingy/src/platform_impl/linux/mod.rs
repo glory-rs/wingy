@@ -96,7 +96,9 @@ impl EventLoop {
                 .or_else(|| env::var("WAYLAND_SOCKET").ok())
                 .filter(|var| !var.is_empty())
                 .is_some(),
-            env::var("DISPLAY").map(|var| !var.is_empty()).unwrap_or(false),
+            env::var("DISPLAY")
+                .map(|var| !var.is_empty())
+                .unwrap_or(false),
         ) {
             // User is forcing a backend.
             (Some(backend), ..) => backend,
@@ -118,7 +120,7 @@ impl EventLoop {
                     "neither WAYLAND_DISPLAY nor WAYLAND_SOCKET nor DISPLAY is set."
                 };
                 return Err(NotSupportedError::new(msg).into());
-            },
+            }
         };
 
         // Create the display based on the backend.

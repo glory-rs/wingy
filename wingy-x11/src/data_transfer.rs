@@ -131,7 +131,12 @@ pub struct DragState {
 /// Create a new [`DataTransferId`] from a global counter
 fn generate_transfer_id() -> DataTransferId {
     static DATA_TRANSFER_ID: AtomicUsize = AtomicUsize::new(0);
-    DataTransferId::from_raw(DATA_TRANSFER_ID.fetch_add(1, Ordering::Relaxed).try_into().unwrap())
+    DataTransferId::from_raw(
+        DATA_TRANSFER_ID
+            .fetch_add(1, Ordering::Relaxed)
+            .try_into()
+            .unwrap(),
+    )
 }
 
 impl Default for DragState {
@@ -290,7 +295,10 @@ impl ClipboardState {
             });
             result
         } else {
-            self.types.iter().find(|haystack| haystack.hint() == Some(hint)).cloned()
+            self.types
+                .iter()
+                .find(|haystack| haystack.hint() == Some(hint))
+                .cloned()
         }
     }
 }
@@ -334,7 +342,11 @@ impl FinishedDataTransfer {
     }
     #[must_use]
     pub fn into_event(self) -> WindowEvent {
-        WindowEvent::DataTransferReceived { id: self.id, serial: self.serial, value: self.value }
+        WindowEvent::DataTransferReceived {
+            id: self.id,
+            serial: self.serial,
+            value: self.value,
+        }
     }
 }
 
@@ -360,27 +372,127 @@ impl SelectionType {
             // RTF
             (atoms[ApplicationRtf], TypeHint::Rtf),
             // Audio
-            (atoms[AudioAac], TypeHint::Audio { extension_hint: Some("aac") }),
-            (atoms[AudioAiff], TypeHint::Audio { extension_hint: Some("aif") }),
-            (atoms[AudioFlac], TypeHint::Audio { extension_hint: Some("flac") }),
-            (atoms[AudioVndWav], TypeHint::Audio { extension_hint: Some("wav") }),
-            (atoms[AudioVndWave], TypeHint::Audio { extension_hint: Some("wav") }),
-            (atoms[AudioWav], TypeHint::Audio { extension_hint: Some("wav") }),
-            (atoms[AudioWave], TypeHint::Audio { extension_hint: Some("wav") }),
-            (atoms[AudioXWav], TypeHint::Audio { extension_hint: Some("wav") }),
-            (atoms[AudioOgg], TypeHint::Audio { extension_hint: Some("ogg") }),
-            (atoms[AudioMpeg], TypeHint::Audio { extension_hint: Some("mp3") }),
+            (
+                atoms[AudioAac],
+                TypeHint::Audio {
+                    extension_hint: Some("aac"),
+                },
+            ),
+            (
+                atoms[AudioAiff],
+                TypeHint::Audio {
+                    extension_hint: Some("aif"),
+                },
+            ),
+            (
+                atoms[AudioFlac],
+                TypeHint::Audio {
+                    extension_hint: Some("flac"),
+                },
+            ),
+            (
+                atoms[AudioVndWav],
+                TypeHint::Audio {
+                    extension_hint: Some("wav"),
+                },
+            ),
+            (
+                atoms[AudioVndWave],
+                TypeHint::Audio {
+                    extension_hint: Some("wav"),
+                },
+            ),
+            (
+                atoms[AudioWav],
+                TypeHint::Audio {
+                    extension_hint: Some("wav"),
+                },
+            ),
+            (
+                atoms[AudioWave],
+                TypeHint::Audio {
+                    extension_hint: Some("wav"),
+                },
+            ),
+            (
+                atoms[AudioXWav],
+                TypeHint::Audio {
+                    extension_hint: Some("wav"),
+                },
+            ),
+            (
+                atoms[AudioOgg],
+                TypeHint::Audio {
+                    extension_hint: Some("ogg"),
+                },
+            ),
+            (
+                atoms[AudioMpeg],
+                TypeHint::Audio {
+                    extension_hint: Some("mp3"),
+                },
+            ),
             // Image
-            (atoms[ImageBmp], TypeHint::Image { extension_hint: Some("bmp") }),
-            (atoms[ImageGif], TypeHint::Image { extension_hint: Some("gif") }),
-            (atoms[ImageJpeg], TypeHint::Image { extension_hint: Some("jpg") }),
-            (atoms[ImagePjpeg], TypeHint::Image { extension_hint: Some("jpg") }),
-            (atoms[ImagePng], TypeHint::Image { extension_hint: Some("png") }),
-            (atoms[ImageRaw], TypeHint::Image { extension_hint: Some("raw") }),
-            (atoms[ImageSvg], TypeHint::Image { extension_hint: Some("svg") }),
-            (atoms[ImageTiff], TypeHint::Image { extension_hint: Some("tiff") }),
-            (atoms[ImageWebp], TypeHint::Image { extension_hint: Some("webp") }),
-            (atoms[ImageXIcon], TypeHint::Image { extension_hint: Some("ico") }),
+            (
+                atoms[ImageBmp],
+                TypeHint::Image {
+                    extension_hint: Some("bmp"),
+                },
+            ),
+            (
+                atoms[ImageGif],
+                TypeHint::Image {
+                    extension_hint: Some("gif"),
+                },
+            ),
+            (
+                atoms[ImageJpeg],
+                TypeHint::Image {
+                    extension_hint: Some("jpg"),
+                },
+            ),
+            (
+                atoms[ImagePjpeg],
+                TypeHint::Image {
+                    extension_hint: Some("jpg"),
+                },
+            ),
+            (
+                atoms[ImagePng],
+                TypeHint::Image {
+                    extension_hint: Some("png"),
+                },
+            ),
+            (
+                atoms[ImageRaw],
+                TypeHint::Image {
+                    extension_hint: Some("raw"),
+                },
+            ),
+            (
+                atoms[ImageSvg],
+                TypeHint::Image {
+                    extension_hint: Some("svg"),
+                },
+            ),
+            (
+                atoms[ImageTiff],
+                TypeHint::Image {
+                    extension_hint: Some("tiff"),
+                },
+            ),
+            (
+                atoms[ImageWebp],
+                TypeHint::Image {
+                    extension_hint: Some("webp"),
+                },
+            ),
+            (
+                atoms[ImageXIcon],
+                TypeHint::Image {
+                    extension_hint: Some("ico"),
+                },
+            ),
         ]
         .into_iter()
     }
@@ -401,7 +513,10 @@ impl SelectionType {
             .then_some(
                 Self::atom_hints(atoms)
                     .filter(|(_, haystack)| TransferType::matches(haystack, type_))
-                    .map(|(atom, hint)| Self { atom, hint: Some(hint) }),
+                    .map(|(atom, hint)| Self {
+                        atom,
+                        hint: Some(hint),
+                    }),
             )
             .into_iter()
             .flatten();
@@ -433,7 +548,11 @@ impl DataTransfer for Selection {
         &'this self,
         func: &'_ mut dyn FnMut(&'this dyn TransferType) -> std::ops::ControlFlow<()>,
     ) {
-        let _ = self.types.iter().map(|mime| mime as &dyn TransferType).try_for_each(func);
+        let _ = self
+            .types
+            .iter()
+            .map(|mime| mime as &dyn TransferType)
+            .try_for_each(func);
     }
 }
 
@@ -443,7 +562,11 @@ impl DataTransferState {
 
         // Listen for all selection owner changes for the clipboard. This is a bit hacky but we must
         // know all of the types when the user wants to paste.
-        match conn.xfixes_query_version(5, 0).map_err(ReplyError::from).and_then(|c| c.reply()) {
+        match conn
+            .xfixes_query_version(5, 0)
+            .map_err(ReplyError::from)
+            .and_then(|c| c.reply())
+        {
             Ok(_) => {
                 let root = xconn.default_root().root;
                 for item in ClipboardSelectionType::iter() {
@@ -454,7 +577,7 @@ impl DataTransferState {
                     )
                     .expect_then_ignore_error("Failed to select selection owner changes");
                 }
-            },
+            }
             Err(err) => error!("Failed to query the XFixes version: {err}"),
         }
 
@@ -476,7 +599,11 @@ impl DataTransferState {
     }
 
     pub fn find_type_by_hint(&self, hint: TypeHint) -> Option<&SelectionType> {
-        self.state.as_ref()?.types.iter().find(|haystack| haystack.hint() == Some(hint))
+        self.state
+            .as_ref()?
+            .types
+            .iter()
+            .find(|haystack| haystack.hint() == Some(hint))
     }
 
     pub fn init_state(
@@ -510,8 +637,11 @@ impl DataTransferState {
                 "Drag-and-drop state was not initialized (called `send_finished` before XdndEnter",
             ));
         };
-        let (accepted, action) =
-            if state.accepted { (1, atoms[XdndActionCopy]) } else { (0, atoms[DndNone]) };
+        let (accepted, action) = if state.accepted {
+            (1, atoms[XdndActionCopy])
+        } else {
+            (0, atoms[DndNone])
+        };
         self.xconn
             .send_client_msg(
                 target_window,
@@ -568,7 +698,9 @@ impl DataTransferState {
     ) -> Result<SelectionReader, util::GetPropertyError> {
         let atoms = self.xconn.atoms();
         let type_atom = type_.atom();
-        let bytes = self.xconn.get_property(window, atoms[XdndSelection], type_atom)?;
+        let bytes = self
+            .xconn
+            .get_property(window, atoms[XdndSelection], type_atom)?;
 
         Ok(SelectionReader { type_, data: bytes })
     }
@@ -602,11 +734,17 @@ impl DataTransferState {
 
         let Some(resolved_clipboard) = ClipboardSelectionType::from_atom(atoms, xev.selection as _)
         else {
-            warn!("Received request for unknown target clipboard {}", self.xconn.atom_str(prop));
+            warn!(
+                "Received request for unknown target clipboard {}",
+                self.xconn.atom_str(prop)
+            );
             return false;
         };
         let Some(owned_data) = &self.get_clipboard(resolved_clipboard).owned_data else {
-            warn!("Received request for clipboard with no data {:?}", resolved_clipboard);
+            warn!(
+                "Received request for clipboard with no data {:?}",
+                resolved_clipboard
+            );
             return false;
         };
 
@@ -624,12 +762,23 @@ impl DataTransferState {
             });
 
             self.xconn
-                .change_property(requestor, prop, xproto::AtomEnum::ATOM.into(), replace, &accepted)
+                .change_property(
+                    requestor,
+                    prop,
+                    xproto::AtomEnum::ATOM.into(),
+                    replace,
+                    &accepted,
+                )
                 .expect_then_ignore_error("unable to change property to set TARGETS");
 
-            let advertised =
-                accepted.iter().map(|&atom| self.xconn.atom_str(atom)).collect::<Vec<_>>();
-            trace!("Written TARGETS {advertised:?} into property {} ", self.xconn.atom_str(prop));
+            let advertised = accepted
+                .iter()
+                .map(|&atom| self.xconn.atom_str(atom))
+                .collect::<Vec<_>>();
+            trace!(
+                "Written TARGETS {advertised:?} into property {} ",
+                self.xconn.atom_str(prop)
+            );
 
             true
         } else if target == atoms[TIMESTAMP] as _ {
@@ -642,7 +791,10 @@ impl DataTransferState {
                     &[CURRENT_TIME],
                 )
                 .expect_then_ignore_error("unable to change property to set TIMESTAMP");
-            trace!("Written TIMESTAMP into property {} ", self.xconn.atom_str(prop));
+            trace!(
+                "Written TIMESTAMP into property {} ",
+                self.xconn.atom_str(prop)
+            );
 
             true
         } else {
@@ -661,7 +813,7 @@ impl DataTransferState {
                 _ => {
                     warn!("Unknown send data {send_data:?}");
                     return false;
-                },
+                }
             };
 
             if data.len() < INCR_CHUNK_SIZE_BYTES {
@@ -698,8 +850,10 @@ impl DataTransferState {
             return Err(X11Error::UnexpectedNull("getting clipboard selection"));
         };
 
-        let current_attributes =
-            xconn.xcb_connection().get_window_attributes(requestor)?.reply()?;
+        let current_attributes = xconn
+            .xcb_connection()
+            .get_window_attributes(requestor)?
+            .reply()?;
         // Add the property change listener to the existing mask so we do not delete bits
         let event_mask =
             Some(current_attributes.your_event_mask | xproto::EventMask::PROPERTY_CHANGE);
@@ -708,9 +862,17 @@ impl DataTransferState {
         // Therefore we listen for property change events on the other window
         xconn.xcb_connection().change_window_attributes(
             requestor,
-            &xproto::ChangeWindowAttributesAux { event_mask, ..Default::default() },
+            &xproto::ChangeWindowAttributesAux {
+                event_mask,
+                ..Default::default()
+            },
         )?;
-        self.clip_incr_send.push(IncrState { data, property, ty, clipboard });
+        self.clip_incr_send.push(IncrState {
+            data,
+            property,
+            ty,
+            clipboard,
+        });
         xconn
             .change_property::<u32>(
                 requestor,
@@ -720,7 +882,10 @@ impl DataTransferState {
                 &[],
             )
             .expect_then_ignore_error("unable to change property to start INCR sender");
-        trace!("Starting INCR sender to {requestor} property {}", xconn.atom_str(property));
+        trace!(
+            "Starting INCR sender to {requestor} property {}",
+            xconn.atom_str(property)
+        );
 
         Ok(())
     }
@@ -742,7 +907,12 @@ impl DataTransferState {
             self.xconn.atom_str(target),
             xev.requestor
         );
-        self.clip_incr_receive.push(IncrState { data: Vec::new(), property, ty, clipboard });
+        self.clip_incr_receive.push(IncrState {
+            data: Vec::new(),
+            property,
+            ty,
+            clipboard,
+        });
     }
 
     /// Check if we are the ones receiving and there is some new value for the clipboard property
@@ -772,12 +942,17 @@ impl DataTransferState {
                 error!("Unable to read property to check INCR receive: {e}");
                 self.clip_incr_receive.remove(index); // Delete if broken to avoid memory leak
                 return None;
-            },
+            }
         };
         if read_bytes != 0 {
             return None;
         }
-        let IncrState { data, property, ty, clipboard } = self.clip_incr_receive.remove(index);
+        let IncrState {
+            data,
+            property,
+            ty,
+            clipboard,
+        } = self.clip_incr_receive.remove(index);
         trace!(
             "We are done receiving from {} ty {}",
             self.xconn.atom_str(property),
@@ -795,16 +970,24 @@ impl DataTransferState {
     ) {
         let selection = clipboard.selection_atom(self.xconn.atoms());
         while let Some((_, ty)) = self.get_clipboard(clipboard).pending_fetch_types.front() {
-            match self.xconn.convert_selection(xwindow, selection, ty.atom(), selection) {
+            match self
+                .xconn
+                .convert_selection(xwindow, selection, ty.atom(), selection)
+            {
                 Ok(()) => {
-                    trace!("Converting next selection {}", self.xconn.atom_str(ty.atom()));
+                    trace!(
+                        "Converting next selection {}",
+                        self.xconn.atom_str(ty.atom())
+                    );
                     return;
-                },
+                }
                 Err(e) => {
-                    self.get_clipboard_mut(clipboard).pending_fetch_types.pop_front();
+                    self.get_clipboard_mut(clipboard)
+                        .pending_fetch_types
+                        .pop_front();
                     error!("Could not convert next selection so skipping: {e}");
                     continue;
-                },
+                }
             }
         }
     }
@@ -818,8 +1001,10 @@ impl DataTransferState {
         clipboard: ClipboardSelectionType,
         data: Vec<u8>,
     ) -> Option<FinishedDataTransfer> {
-        let Some((serial, type_)) =
-            self.get_clipboard_mut(clipboard).pending_fetch_types.pop_front()
+        let Some((serial, type_)) = self
+            .get_clipboard_mut(clipboard)
+            .pending_fetch_types
+            .pop_front()
         else {
             warn!("Got finished fetch but no fetches were pending");
             return None;
@@ -830,7 +1015,12 @@ impl DataTransferState {
         self.do_next_clipboard_fetch(clipboard, xwindow);
 
         let window = crate::event_loop::mkwid(xwindow);
-        Some(FinishedDataTransfer { id, serial, value, window })
+        Some(FinishedDataTransfer {
+            id,
+            serial,
+            value,
+            window,
+        })
     }
 
     /// Check if we are the ones sending and the receiver deleted their property for the clipboard
@@ -844,35 +1034,47 @@ impl DataTransferState {
             return;
         }
 
-        self.clip_incr_send.retain_mut(|IncrState { data, property, ty, .. }| {
-            if *property != atom {
-                return true;
-            }
+        self.clip_incr_send.retain_mut(
+            |IncrState {
+                 data, property, ty, ..
+             }| {
+                if *property != atom {
+                    return true;
+                }
 
-            let bytes_to_take = INCR_CHUNK_SIZE_BYTES.min(data.len());
-            let sending = &data[..bytes_to_take];
-            if let Err(err) = self.xconn.change_property(
-                xwindow,
-                atom,
-                ty.atom(),
-                xproto::PropMode::REPLACE,
-                sending,
-            ) {
-                error!("Unable to change property {} for INCR: {}", self.xconn.atom_str(atom), err);
-                return false; // Delete broken properties to avoid memory leak
-            }
-            trace!("Written partial data {:?} to {} ", sending, self.xconn.atom_str(atom),);
-            data.drain(..bytes_to_take);
-            if bytes_to_take != 0 {
-                return true;
-            }
-            trace!(
-                "We are done sending {} ty {}",
-                self.xconn.atom_str(*property),
-                self.xconn.atom_str(ty.atom())
-            );
-            false
-        });
+                let bytes_to_take = INCR_CHUNK_SIZE_BYTES.min(data.len());
+                let sending = &data[..bytes_to_take];
+                if let Err(err) = self.xconn.change_property(
+                    xwindow,
+                    atom,
+                    ty.atom(),
+                    xproto::PropMode::REPLACE,
+                    sending,
+                ) {
+                    error!(
+                        "Unable to change property {} for INCR: {}",
+                        self.xconn.atom_str(atom),
+                        err
+                    );
+                    return false; // Delete broken properties to avoid memory leak
+                }
+                trace!(
+                    "Written partial data {:?} to {} ",
+                    sending,
+                    self.xconn.atom_str(atom),
+                );
+                data.drain(..bytes_to_take);
+                if bytes_to_take != 0 {
+                    return true;
+                }
+                trace!(
+                    "We are done sending {} ty {}",
+                    self.xconn.atom_str(*property),
+                    self.xconn.atom_str(ty.atom())
+                );
+                false
+            },
+        );
     }
 
     /// From the TARGETS request, populate the relevant clipboard
@@ -889,11 +1091,17 @@ impl DataTransferState {
 
         let Some(clipboard) = ClipboardSelectionType::from_atom(self.xconn.atoms(), selection)
         else {
-            warn!("Got TARGETS for an unknown selection {}", self.xconn.atom_str(selection));
+            warn!(
+                "Got TARGETS for an unknown selection {}",
+                self.xconn.atom_str(selection)
+            );
             return;
         };
 
-        let available = targets.iter().map(|t| self.xconn.atom_str(t.atom())).collect::<Vec<_>>();
+        let available = targets
+            .iter()
+            .map(|t| self.xconn.atom_str(t.atom()))
+            .collect::<Vec<_>>();
         trace!("Received available targets {available:?} for clipboard {clipboard:?}");
 
         self.get_clipboard_mut(clipboard).types = targets.into();
@@ -925,7 +1133,10 @@ impl DataTransferState {
         let atoms = self.xconn.atoms();
         let selection = clipboard.selection_atom(atoms);
         let property = clipboard.property_atom(atoms);
-        if let Err(e) = self.xconn.convert_selection(xwindow, selection, atoms[TARGETS], property) {
+        if let Err(e) = self
+            .xconn
+            .convert_selection(xwindow, selection, atoms[TARGETS], property)
+        {
             let selection = self.xconn.atom_str(selection);
             let property = self.xconn.atom_str(property);
             error!("Unable to request TARGETS for {selection} into {property}: {e}")
@@ -950,7 +1161,8 @@ impl DataTransferState {
         clipboard: ClipboardSelectionType,
     ) {
         self.get_clipboard_mut(clipboard).owned_data = Some(send_data);
-        self.xconn.set_selection_owner(xwindow, clipboard.selection_atom(self.xconn.atoms()));
+        self.xconn
+            .set_selection_owner(xwindow, clipboard.selection_atom(self.xconn.atoms()));
     }
 
     pub(crate) fn fetch_dnd_data_transfer(
@@ -979,7 +1191,8 @@ impl DataTransferState {
             // TODO: The result is stored into a property with the same name as the selection.
             // Consider using a different name to avoid conflict.
             if let Err(e) =
-                self.xconn.convert_selection(state.target_window, selection, atom, selection)
+                self.xconn
+                    .convert_selection(state.target_window, selection, atom, selection)
             {
                 return Err(TransferError::Os(os_error!(format!(
                     "could not convert selection: {e}"
@@ -1003,7 +1216,8 @@ impl DataTransferState {
             .cast_ref::<SelectionType>()
             .cloned()
             .or_else(|| {
-                self.get_clipboard(clipboard).find_type_by_hint(type_.hint()?, self.xconn.atoms())
+                self.get_clipboard(clipboard)
+                    .find_type_by_hint(type_.hint()?, self.xconn.atoms())
             })
             .ok_or(TransferError::Failed)?;
 
@@ -1030,7 +1244,9 @@ impl DataTransferState {
         if clipboard_state.owned_data.take().is_some() {
             trace!("Cleared owned data for {clipboard:?}")
         }
-        self.clip_incr_receive.retain(|receive| receive.clipboard != clipboard);
-        self.clip_incr_send.retain(|receive| receive.clipboard != clipboard);
+        self.clip_incr_receive
+            .retain(|receive| receive.clipboard != clipboard);
+        self.clip_incr_send
+            .retain(|receive| receive.clipboard != clipboard);
     }
 }

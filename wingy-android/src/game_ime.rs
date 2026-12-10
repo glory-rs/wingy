@@ -1,12 +1,11 @@
+use android_activity::AndroidApp;
+use android_activity::input::{ImeOptions, InputType, TextInputAction, TextInputState, TextSpan};
+use wingy_core::event::Ime;
+use wingy_core::window::{
+    ImeCapabilities, ImePurpose, ImeRequest, ImeRequestData, ImeRequestError,
+};
+
 use crate::text_input_model::{Edit, MAX_NATIVE_BYTES, NativeState, TextInputModel};
-use android_activity::{
-    AndroidApp,
-    input::{ImeOptions, InputType, TextInputAction, TextInputState, TextSpan},
-};
-use wingy_core::{
-    event::Ime,
-    window::{ImeCapabilities, ImePurpose, ImeRequest, ImeRequestData, ImeRequestError},
-};
 
 #[derive(Debug, Default)]
 pub(crate) struct GameIme {
@@ -30,19 +29,19 @@ impl Effects {
             let kind = match purpose {
                 ImePurpose::Password => {
                     InputType::TYPE_CLASS_TEXT | InputType::TYPE_TEXT_VARIATION_PASSWORD
-                },
+                }
                 ImePurpose::Pin => {
                     InputType::TYPE_CLASS_NUMBER | InputType::TYPE_NUMBER_VARIATION_PASSWORD
-                },
+                }
                 ImePurpose::Number => {
                     InputType::TYPE_CLASS_NUMBER
                         | InputType::TYPE_NUMBER_FLAG_DECIMAL
                         | InputType::TYPE_NUMBER_FLAG_SIGNED
-                },
+                }
                 ImePurpose::Phone => InputType::TYPE_CLASS_PHONE,
                 ImePurpose::Email => {
                     InputType::TYPE_CLASS_TEXT | InputType::TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-                },
+                }
                 ImePurpose::Url => InputType::TYPE_CLASS_TEXT | InputType::TYPE_TEXT_VARIATION_URI,
                 _ => InputType::TYPE_CLASS_TEXT,
             };
@@ -55,7 +54,10 @@ impl Effects {
         if let Some(state) = self.state {
             app.set_text_input_state(TextInputState {
                 text: state.text,
-                selection: TextSpan { start: state.selection.0, end: state.selection.1 },
+                selection: TextSpan {
+                    start: state.selection.0,
+                    end: state.selection.1,
+                },
                 compose_region: state.compose.map(|(start, end)| TextSpan { start, end }),
             });
         }
@@ -85,13 +87,13 @@ impl GameIme {
                 effect.state = Some(self.model.native());
                 effect.visibility = Some(true);
                 data
-            },
+            }
             ImeRequest::Update(data) => {
                 if self.capabilities.is_none() {
                     return Err(ImeRequestError::NotEnabled);
                 }
                 data
-            },
+            }
             ImeRequest::Disable => {
                 if self.capabilities.take().is_some() {
                     self.pending.push(Ime::Disabled);
@@ -103,7 +105,7 @@ impl GameIme {
                     visibility: Some(false),
                     ..Default::default()
                 });
-            },
+            }
             _ => return Err(ImeRequestError::NotSupported),
         };
         self.update(data, &mut effect);
@@ -122,7 +124,9 @@ impl GameIme {
         if capabilities.surrounding_text()
             && let Some(context) = data.surrounding_text
         {
-            let next = self.model.set_context(context.text(), context.cursor(), context.anchor());
+            let next = self
+                .model
+                .set_context(context.text(), context.cursor(), context.anchor());
             if next.is_some() {
                 effect.state = next;
             }
@@ -134,7 +138,10 @@ impl GameIme {
         }
         // Check the borrowed Android buffer before allocating our bounded copy.
         if state.text.len() > MAX_NATIVE_BYTES {
-            return Effects { state: Some(self.model.native()), ..Default::default() };
+            return Effects {
+                state: Some(self.model.native()),
+                ..Default::default()
+            };
         }
         let native = NativeState {
             text: state.text.clone(),
@@ -143,14 +150,17 @@ impl GameIme {
         };
         let mut effect = Effects::default();
         match self.model.receive(native) {
-            Ok(edits) => self.pending.extend(edits.into_iter().map(|edit| match edit {
-                Edit::Preedit(text, cursor) => Ime::Preedit(text, Some(cursor)),
-                Edit::Commit(text) => Ime::Commit(text),
-                Edit::Cancel => Ime::Preedit(String::new(), None),
-                Edit::Delete { before, after } => {
-                    Ime::DeleteSurrounding { before_bytes: before, after_bytes: after }
-                },
-            })),
+            Ok(edits) => self
+                .pending
+                .extend(edits.into_iter().map(|edit| match edit {
+                    Edit::Preedit(text, cursor) => Ime::Preedit(text, Some(cursor)),
+                    Edit::Commit(text) => Ime::Commit(text),
+                    Edit::Cancel => Ime::Preedit(String::new(), None),
+                    Edit::Delete { before, after } => Ime::DeleteSurrounding {
+                        before_bytes: before,
+                        after_bytes: after,
+                    },
+                })),
             Err(()) => effect.state = Some(self.model.native()),
         }
         if !self.model.composing() {

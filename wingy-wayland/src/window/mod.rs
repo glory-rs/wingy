@@ -62,13 +62,19 @@ pub(crate) fn finish_window_setup(
     dismissed_error: Option<&'static str>,
 ) -> Result<(WindowId, Arc<WindowRequests>), CreateWindowError> {
     let window_id = super::make_wid(surface);
-    state.windows.get_mut().insert(window_id, window_state.clone());
+    state
+        .windows
+        .get_mut()
+        .insert(window_id, window_state.clone());
 
     let window_requests = Arc::new(WindowRequests {
         redraw_requested: AtomicBool::new(true),
         closed: AtomicBool::new(false),
     });
-    state.window_requests.get_mut().insert(window_id, window_requests.clone());
+    state
+        .window_requests
+        .get_mut()
+        .insert(window_id, window_requests.clone());
 
     let mut wayland_source = event_loop_window_target.wayland_dispatcher.as_source_mut();
     let event_queue = wayland_source.queue();
@@ -76,7 +82,9 @@ pub(crate) fn finish_window_setup(
     let cleanup_on_error = |state: &mut WingyState| {
         state.windows.get_mut().remove(&window_id);
         state.window_requests.get_mut().remove(&window_id);
-        state.window_compositor_updates.retain(|u| u.window_id != window_id);
+        state
+            .window_compositor_updates
+            .retain(|u| u.window_id != window_id);
     };
 
     // Do a roundtrip.
@@ -99,7 +107,10 @@ pub(crate) fn finish_window_setup(
             return Err(os_error!(DismissedError(dismissed_error)).into());
         }
 
-        if let Err(e) = event_queue.blocking_dispatch(state).map_err(|err| os_error!(err)) {
+        if let Err(e) = event_queue
+            .blocking_dispatch(state)
+            .map_err(|err| os_error!(err))
+        {
             cleanup_on_error(state);
             return Err(e.into());
         }
@@ -124,8 +135,12 @@ impl fmt::Display for DismissedError {
 
 impl std::error::Error for DismissedError {}
 
-type SetupResults =
-    (Arc<Mutex<WindowState>>, WindowId, Arc<WindowRequests>, Option<XdgActivationV1>);
+type SetupResults = (
+    Arc<Mutex<WindowState>>,
+    WindowId,
+    Arc<WindowRequests>,
+    Option<XdgActivationV1>,
+);
 
 /// The resolved parent of an `xdg_toplevel`-based surface: the parent itself, its `xdg_toplevel`,
 /// and its scale factor.
@@ -157,13 +172,18 @@ impl Window {
         };
 
         let window =
-            state.xdg_shell.create_window(surface.clone(), default_decorations, &queue_handle);
+            state
+                .xdg_shell
+                .create_window(surface.clone(), default_decorations, &queue_handle);
 
         let (window_state, window_id, window_requests, xdg_activation) = Self::setup(
             event_loop_window_target,
             &mut state,
             attributes,
-            WindowType::Window { window, last_configure: None },
+            WindowType::Window {
+                window,
+                last_configure: None,
+            },
             &surface,
             parent,
         )?;
@@ -233,18 +253,24 @@ impl Window {
         let (parent, parent_xdg_toplevel, scale_factor) = match parent {
             Some((parent, xdg_toplevel, scale_factor)) => {
                 (Some(parent), Some(xdg_toplevel), scale_factor)
-            },
+            }
             None => (None, None, 1.0),
         };
         let parent_state = parent.as_ref().map(|parent| parent.state.clone());
 
-        let size: Size = attributes.surface_size.unwrap_or(LogicalSize::new(800., 600.).into());
-        let WindowAttributesWayland { name: app_name, activation_token, prefer_csd, .. } =
-            *attributes
-                .platform
-                .take()
-                .and_then(|p| p.cast::<WindowAttributesWayland>().ok())
-                .unwrap_or_default();
+        let size: Size = attributes
+            .surface_size
+            .unwrap_or(LogicalSize::new(800., 600.).into());
+        let WindowAttributesWayland {
+            name: app_name,
+            activation_token,
+            prefer_csd,
+            ..
+        } = *attributes
+            .platform
+            .take()
+            .and_then(|p| p.cast::<WindowAttributesWayland>().ok())
+            .unwrap_or_default();
 
         let mut window_state = WindowState::new(
             event_loop_window_target,
@@ -297,14 +323,16 @@ impl Window {
         match attributes.fullscreen {
             Some(Fullscreen::Exclusive(..)) => {
                 warn!("`Fullscreen::Exclusive` is ignored on Wayland");
-            },
+            }
             Some(Fullscreen::Borderless(monitor)) => {
                 let output = monitor.as_ref().and_then(|monitor| {
-                    monitor.cast_ref::<output::MonitorHandle>().map(|handle| &handle.proxy)
+                    monitor
+                        .cast_ref::<output::MonitorHandle>()
+                        .map(|handle| &handle.proxy)
                 });
 
                 xdg_toplevel.set_fullscreen(output)
-            },
+            }
             _ if attributes.maximized => xdg_toplevel.set_maximized(),
             _ => (),
         };
@@ -318,8 +346,10 @@ impl Window {
         }
 
         // Activate the window when the token is passed.
-        let xdg_activation =
-            state.xdg_activation.as_ref().map(|activation_state| activation_state.global().clone());
+        let xdg_activation = state
+            .xdg_activation
+            .as_ref()
+            .map(|activation_state| activation_state.global().clone());
         if let (Some(xdg_activation), Some(token)) = (xdg_activation.as_ref(), activation_token) {
             xdg_activation.activate(token.into_raw(), surface);
         }
@@ -405,8 +435,10 @@ impl CoreWindow for Window {
     }
 
     fn outer_position(&self) -> Result<PhysicalPosition<i32>, RequestError> {
-        Err(NotSupportedError::new("window position information is not available on Wayland")
-            .into())
+        Err(
+            NotSupportedError::new("window position information is not available on Wayland")
+                .into(),
+        )
     }
 
     fn set_outer_position(&self, _position: Position) {

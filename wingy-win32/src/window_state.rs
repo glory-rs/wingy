@@ -285,7 +285,7 @@ impl MouseProperties {
             Err(e) => {
                 self.cursor_flags = old_flags;
                 return Err(e);
-            },
+            }
         }
 
         Ok(())
@@ -454,7 +454,11 @@ impl WindowFlags {
 
         if diff.contains(WindowFlags::CLOSABLE) || new.contains(WindowFlags::CLOSABLE) {
             let flags = MF_BYCOMMAND
-                | if new.contains(WindowFlags::CLOSABLE) { MF_ENABLED } else { MF_DISABLED };
+                | if new.contains(WindowFlags::CLOSABLE) {
+                    MF_ENABLED
+                } else {
+                    MF_DISABLED
+                };
 
             unsafe {
                 EnableMenuItem(GetSystemMenu(window, 0), SC_CLOSE, flags);
@@ -471,7 +475,12 @@ impl WindowFlags {
             let (style, style_ex) = new.to_window_styles();
 
             unsafe {
-                SendMessageW(window, event_loop::SET_RETAIN_STATE_ON_SIZE_MSG_ID.get(), 1, 0);
+                SendMessageW(
+                    window,
+                    event_loop::SET_RETAIN_STATE_ON_SIZE_MSG_ID.get(),
+                    1,
+                    0,
+                );
 
                 // This condition is necessary to avoid having an unrestorable window
                 if !new.contains(WindowFlags::MINIMIZED) {
@@ -492,7 +501,12 @@ impl WindowFlags {
 
                 // Refresh the window frame
                 SetWindowPos(window, ptr::null_mut(), 0, 0, 0, 0, flags);
-                SendMessageW(window, event_loop::SET_RETAIN_STATE_ON_SIZE_MSG_ID.get(), 0, 0);
+                SendMessageW(
+                    window,
+                    event_loop::SET_RETAIN_STATE_ON_SIZE_MSG_ID.get(),
+                    0,
+                    0,
+                );
             }
         }
     }
@@ -510,9 +524,10 @@ impl WindowFlags {
 
             util::win_to_err({
                 let b_menu = !GetMenu(hwnd).is_null();
-                if let (Some(get_dpi_for_window), Some(adjust_window_rect_ex_for_dpi)) =
-                    (*util::GET_DPI_FOR_WINDOW, *util::ADJUST_WINDOW_RECT_EX_FOR_DPI)
-                {
+                if let (Some(get_dpi_for_window), Some(adjust_window_rect_ex_for_dpi)) = (
+                    *util::GET_DPI_FOR_WINDOW,
+                    *util::ADJUST_WINDOW_RECT_EX_FOR_DPI,
+                ) {
                     let dpi = get_dpi_for_window(hwnd);
                     adjust_window_rect_ex_for_dpi(&mut rect, style, b_menu.into(), style_ex, dpi)
                 } else {
@@ -525,7 +540,12 @@ impl WindowFlags {
 
     pub fn adjust_size(self, hwnd: HWND, size: PhysicalSize<u32>) -> PhysicalSize<u32> {
         let (width, height): (u32, u32) = size.into();
-        let rect = RECT { left: 0, right: width as i32, top: 0, bottom: height as i32 };
+        let rect = RECT {
+            left: 0,
+            right: width as i32,
+            top: 0,
+            bottom: height as i32,
+        };
         let rect = self.adjust_rect(hwnd, rect).unwrap_or(rect);
 
         let outer_x = (rect.right - rect.left).abs();
@@ -571,12 +591,17 @@ impl CursorFlags {
                             // middle of the window.
                             let cx = (client_rect.left + client_rect.right) / 2;
                             let cy = (client_rect.top + client_rect.bottom) / 2;
-                            Some(RECT { left: cx, right: cx + 1, top: cy, bottom: cy + 1 })
+                            Some(RECT {
+                                left: cx,
+                                right: cx + 1,
+                                top: cy,
+                                bottom: cy + 1,
+                            })
                         }
                     } else {
                         Some(client_rect)
                     }
-                },
+                }
                 false => None,
             };
 

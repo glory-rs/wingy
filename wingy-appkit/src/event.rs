@@ -52,7 +52,10 @@ pub fn get_modifierless_char(scancode: u16) -> Key {
         )
     };
     if translate_result != 0 {
-        tracing::error!("`UCKeyTranslate` returned with the non-zero value: {}", translate_result);
+        tracing::error!(
+            "`UCKeyTranslate` returned with the non-zero value: {}",
+            translate_result
+        );
         return Key::Unidentified(NativeKey::MacOS(scancode));
     }
     if result_len == 0 {
@@ -67,7 +70,10 @@ pub fn get_modifierless_char(scancode: u16) -> Key {
 
 // Ignores all modifiers except for SHIFT (yes, even ALT is ignored).
 fn get_logical_key_char(ns_event: &NSEvent, modifierless_chars: &str) -> Key {
-    let string = ns_event.charactersIgnoringModifiers().map(|s| s.to_string()).unwrap_or_default();
+    let string = ns_event
+        .charactersIgnoringModifiers()
+        .map(|s| s.to_string())
+        .unwrap_or_default();
     if string.is_empty() {
         // Probably a dead key
         let first_char = modifierless_chars.chars().next();
@@ -93,7 +99,10 @@ pub(crate) fn create_key_event(ns_event: &NSEvent, is_press: bool, is_repeat: bo
     // * Pressing CTRL SHIFT A: logical key should also be "A"
     // This is not easy to tease out of `NSEvent`, but we do our best.
 
-    let characters = ns_event.characters().map(|s| s.to_string()).unwrap_or_default();
+    let characters = ns_event
+        .characters()
+        .map(|s| s.to_string())
+        .unwrap_or_default();
     let text_with_all_modifiers = if characters.is_empty() {
         None
     } else {
@@ -122,7 +131,7 @@ pub(crate) fn create_key_event(ns_event: &NSEvent, is_press: bool, is_repeat: bo
             Some(text) if !has_ctrl && !has_cmd => {
                 // Character heeding both SHIFT and ALT.
                 Key::Character(text.clone())
-            },
+            }
 
             _ => match key_without_modifiers.as_ref() {
                 // Character heeding just SHIFT, ignoring ALT.
@@ -138,7 +147,11 @@ pub(crate) fn create_key_event(ns_event: &NSEvent, is_press: bool, is_repeat: bo
         (key_from_code.clone(), key_from_code)
     };
 
-    let text = if is_press { logical_key.to_text().map(SmolStr::new) } else { None };
+    let text = if is_press {
+        logical_key.to_text().map(SmolStr::new)
+    } else {
+        None
+    };
 
     let location = code_to_location(physical_key);
 
@@ -312,19 +325,43 @@ pub(super) fn event_mods(event: &NSEvent) -> Modifiers {
     let mut state = ModifiersState::empty();
     let mut pressed_mods = ModifiersKeys::empty();
 
-    state.set(ModifiersState::SHIFT, flags.contains(NSEventModifierFlags::Shift));
-    pressed_mods.set(ModifiersKeys::LSHIFT, flags.contains(NX_DEVICELSHIFTKEYMASK));
-    pressed_mods.set(ModifiersKeys::RSHIFT, flags.contains(NX_DEVICERSHIFTKEYMASK));
+    state.set(
+        ModifiersState::SHIFT,
+        flags.contains(NSEventModifierFlags::Shift),
+    );
+    pressed_mods.set(
+        ModifiersKeys::LSHIFT,
+        flags.contains(NX_DEVICELSHIFTKEYMASK),
+    );
+    pressed_mods.set(
+        ModifiersKeys::RSHIFT,
+        flags.contains(NX_DEVICERSHIFTKEYMASK),
+    );
 
-    state.set(ModifiersState::CONTROL, flags.contains(NSEventModifierFlags::Control));
-    pressed_mods.set(ModifiersKeys::LCONTROL, flags.contains(NX_DEVICELCTLKEYMASK));
-    pressed_mods.set(ModifiersKeys::RCONTROL, flags.contains(NX_DEVICERCTLKEYMASK));
+    state.set(
+        ModifiersState::CONTROL,
+        flags.contains(NSEventModifierFlags::Control),
+    );
+    pressed_mods.set(
+        ModifiersKeys::LCONTROL,
+        flags.contains(NX_DEVICELCTLKEYMASK),
+    );
+    pressed_mods.set(
+        ModifiersKeys::RCONTROL,
+        flags.contains(NX_DEVICERCTLKEYMASK),
+    );
 
-    state.set(ModifiersState::ALT, flags.contains(NSEventModifierFlags::Option));
+    state.set(
+        ModifiersState::ALT,
+        flags.contains(NSEventModifierFlags::Option),
+    );
     pressed_mods.set(ModifiersKeys::LALT, flags.contains(NX_DEVICELALTKEYMASK));
     pressed_mods.set(ModifiersKeys::RALT, flags.contains(NX_DEVICERALTKEYMASK));
 
-    state.set(ModifiersState::META, flags.contains(NSEventModifierFlags::Command));
+    state.set(
+        ModifiersState::META,
+        flags.contains(NSEventModifierFlags::Command),
+    );
     pressed_mods.set(ModifiersKeys::LMETA, flags.contains(NX_DEVICELCMDKEYMASK));
     pressed_mods.set(ModifiersKeys::RMETA, flags.contains(NX_DEVICERCMDKEYMASK));
 

@@ -122,7 +122,10 @@ pub(crate) struct WakeSender<T> {
 
 impl<T> Clone for WakeSender<T> {
     fn clone(&self) -> Self {
-        Self { sender: self.sender.clone(), waker: self.waker.clone() }
+        Self {
+            sender: self.sender.clone(),
+            waker: self.waker.clone(),
+        }
     }
 }
 
@@ -155,12 +158,12 @@ impl<T> PeekableReceiver<T> {
             Ok(v) => {
                 self.first = Some(v);
                 true
-            },
+            }
             Err(TryRecvError::Empty) => false,
             Err(TryRecvError::Disconnected) => {
                 warn!("Channel was disconnected when checking incoming");
                 false
-            },
+            }
         }
     }
 
@@ -222,11 +225,15 @@ impl EventLoop {
             return Err(EventLoopError::RecreationAttempt);
         }
 
-        let xconn = match X11_BACKEND.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        let xconn = match X11_BACKEND
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+        {
             Ok(xconn) => xconn.clone(),
             Err(XNotSupported::ExtensionNotSupported(reason)) => {
                 return Err(NotSupportedError::new(reason).into());
-            },
+            }
             Err(err) => return Err(os_error!(err.clone()).into()),
         };
 
@@ -311,7 +318,7 @@ impl EventLoop {
                     EventLoopError::NotSupported(NotSupportedError::new(
                         "the X11 backend requires XInput 2.0 or newer",
                     ))
-                },
+                }
                 error => os_error!(X11Error::from(error)).into(),
             })?;
 
@@ -447,7 +454,10 @@ impl EventLoop {
             event_processor,
             redraw_receiver: PeekableReceiver::from_recv(redraw_channel),
             activation_receiver: PeekableReceiver::from_recv(activation_token_channel),
-            state: EventLoopState { x11_readiness: Readiness::EMPTY, proxy_wake_up: false },
+            state: EventLoopState {
+                x11_readiness: Readiness::EMPTY,
+                proxy_wake_up: false,
+            },
         };
 
         Ok(event_loop)
@@ -466,13 +476,13 @@ impl EventLoop {
             match self.pump_app_events(None, &mut app) {
                 PumpStatus::Exit(0) => {
                     break Ok(());
-                },
+                }
                 PumpStatus::Exit(code) => {
                     break Err(EventLoopError::ExitFailure(code));
-                },
+                }
                 _ => {
                     continue;
-                },
+                }
             }
         };
 
@@ -539,15 +549,17 @@ impl EventLoop {
                 ControlFlow::Poll => Some(Duration::ZERO),
                 ControlFlow::WaitUntil(wait_deadline) => {
                     Some(wait_deadline.saturating_duration_since(start))
-                },
+                }
             };
 
             min_timeout(control_flow_timeout, timeout)
         };
 
         self.state.x11_readiness = Readiness::EMPTY;
-        if let Err(error) =
-            self.event_loop.dispatch(timeout, &mut self.state).map_err(std::io::Error::from)
+        if let Err(error) = self
+            .event_loop
+            .dispatch(timeout, &mut self.state)
+            .map_err(std::io::Error::from)
         {
             tracing::error!("Failed to poll for events: {error:?}");
             let exit_code = error.raw_os_error().unwrap_or(1);
@@ -559,14 +571,23 @@ impl EventLoop {
         // to be considered here
         let cause = match self.control_flow() {
             ControlFlow::Poll => StartCause::Poll,
-            ControlFlow::Wait => StartCause::WaitCancelled { start, requested_resume: None },
+            ControlFlow::Wait => StartCause::WaitCancelled {
+                start,
+                requested_resume: None,
+            },
             ControlFlow::WaitUntil(deadline) => {
                 if Instant::now() < deadline {
-                    StartCause::WaitCancelled { start, requested_resume: Some(deadline) }
+                    StartCause::WaitCancelled {
+                        start,
+                        requested_resume: Some(deadline),
+                    }
                 } else {
-                    StartCause::ResumeTimeReached { start, requested_resume: deadline }
+                    StartCause::ResumeTimeReached {
+                        start,
+                        requested_resume: deadline,
+                    }
                 }
-            },
+            }
         };
 
         // False positive / spurious wake ups could lead to us spamming
@@ -578,7 +599,10 @@ impl EventLoop {
         // running a loop iteration.
         // If we don't have any pending `_receiver`
         if !self.has_pending()
-            && !matches!(&cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll)
+            && !matches!(
+                &cause,
+                StartCause::ResumeTimeReached { .. } | StartCause::Poll
+            )
             && timeout.is_none()
         {
             return;
@@ -614,11 +638,11 @@ impl EventLoop {
                         token: wingy_core::window::ActivationToken::from_raw(token),
                     };
                     app.window_event(&self.event_processor.target, window_id, event);
-                },
+                }
                 Some(Err(e)) => {
                     tracing::error!("Failed to get activation token: {}", e);
-                },
-                None => {},
+                }
+                None => {}
             }
         }
 
@@ -780,7 +804,12 @@ impl ActiveEventLoop {
         clipboard: ClipboardSelectionType,
     ) -> Result<Option<DataTransferId>, TransferError> {
         let selection = clipboard.selection_atom(self.xconn.atoms());
-        if self.xconn.selection_owner(selection).map_err(|err| os_error!(err))?.is_none() {
+        if self
+            .xconn
+            .selection_owner(selection)
+            .map_err(|err| os_error!(err))?
+            .is_none()
+        {
             return Ok(None);
         }
 
@@ -820,7 +849,10 @@ impl RootActiveEventLoop for ActiveEventLoop {
         &self,
         custom_cursor: CustomCursorSource,
     ) -> Result<CoreCustomCursor, CustomCursorError> {
-        Ok(CoreCustomCursor(Arc::new(CustomCursor::new(self, custom_cursor)?)))
+        Ok(CoreCustomCursor(Arc::new(CustomCursor::new(
+            self,
+            custom_cursor,
+        )?)))
     }
 
     fn available_monitors(&self) -> Box<dyn Iterator<Item = CoreMonitorHandle>> {
@@ -834,7 +866,10 @@ impl RootActiveEventLoop for ActiveEventLoop {
     }
 
     fn primary_monitor(&self) -> Option<CoreMonitorHandle> {
-        self.xconn.primary_monitor().ok().map(|monitor| CoreMonitorHandle(Arc::new(monitor)))
+        self.xconn
+            .primary_monitor()
+            .ok()
+            .map(|monitor| CoreMonitorHandle(Arc::new(monitor)))
     }
 
     fn system_theme(&self) -> Option<Theme> {
@@ -880,7 +915,9 @@ impl RootActiveEventLoop for ActiveEventLoop {
 
         if let Some(clipboard) = data_transfer.resolve_clipboard_type(id) {
             return Ok(Box::new(
-                data_transfer.get_clipboard(clipboard).get_types(self.x_connection().atoms()),
+                data_transfer
+                    .get_clipboard(clipboard)
+                    .get_types(self.x_connection().atoms()),
             ));
         }
 
@@ -978,7 +1015,11 @@ impl<'a> DeviceInfo<'a> {
             if info.is_null() || count == 0 {
                 None
             } else {
-                Some(DeviceInfo { xconn, info, count: count as usize })
+                Some(DeviceInfo {
+                    xconn,
+                    info,
+                    count: count as usize,
+                })
             }
         }
     }
@@ -1079,14 +1120,17 @@ impl fmt::Display for X11Error {
             ),
             X11Error::MissingExtension(s) => write!(f, "Missing X11 extension: {s}"),
             X11Error::NoSuchVisual(visualid) => {
-                write!(f, "Could not find a matching X11 visual for ID `{visualid:x}`")
-            },
+                write!(
+                    f,
+                    "Could not find a matching X11 visual for ID `{visualid:x}`"
+                )
+            }
             X11Error::XsettingsParse(err) => {
                 write!(f, "Failed to parse xsettings: {err:?}")
-            },
+            }
             X11Error::NoArgb32Format => {
                 f.write_str("wingy only supports X11 displays with ARGB32 picture formats")
-            },
+            }
         }
     }
 }
@@ -1289,8 +1333,10 @@ impl Device {
                 let ty = unsafe { (*class_ptr)._type };
                 if ty == ffi::XIValuatorClass {
                     let info = unsafe { &*(class_ptr as *const ffi::XIValuatorClassInfo) };
-                    if let Some(&mut (_, ref mut axis)) =
-                        self.scroll_axes.iter_mut().find(|&&mut (axis, _)| axis == info.number)
+                    if let Some(&mut (_, ref mut axis)) = self
+                        .scroll_axes
+                        .iter_mut()
+                        .find(|&&mut (axis, _)| axis == info.number)
                     {
                         axis.position = info.value;
                     }
@@ -1327,5 +1373,7 @@ pub(crate) fn xinput_fp1616_to_float(fp: xinput::Fp1616) -> f64 {
 /// equates to an infinite timeout, not a zero timeout (so can't just use
 /// `Option::min`)
 fn min_timeout(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
-    a.map_or(b, |a_timeout| b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout))))
+    a.map_or(b, |a_timeout| {
+        b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout)))
+    })
 }

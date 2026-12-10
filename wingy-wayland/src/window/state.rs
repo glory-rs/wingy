@@ -78,7 +78,9 @@ impl WindowParent {
         state: &WingyState,
         attributes: &WindowAttributes,
     ) -> Result<Option<Self>, CreateWindowError> {
-        let Some(parent_window_handle) = attributes.parent_window() else { return Ok(None) };
+        let Some(parent_window_handle) = attributes.parent_window() else {
+            return Ok(None);
+        };
         let rwh_06::RawWindowHandle::Wayland(parent_window_handle) = parent_window_handle else {
             return Err(InvalidInput::new("The parent must be a Wayland window handle").into());
         };
@@ -87,14 +89,19 @@ impl WindowParent {
         let Some(parent_state) = state.windows.borrow().get(&id).cloned() else {
             return Err(InvalidInput::new("Unknown parent window id").into());
         };
-        Ok(Some(Self { id, state: parent_state }))
+        Ok(Some(Self {
+            id,
+            state: parent_state,
+        }))
     }
 }
 
 impl fmt::Debug for WindowParent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // Don't print the parent's whole state.
-        f.debug_struct("WindowParent").field("id", &self.id).finish_non_exhaustive()
+        f.debug_struct("WindowParent")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
     }
 }
 
@@ -319,10 +326,13 @@ impl WindowState {
         &self,
         mut callback: F,
     ) {
-        self.pointers.iter().filter_map(Weak::upgrade).for_each(|pointer| {
-            let data = pointer.pointer().wingy_data();
-            callback(pointer.as_ref(), data);
-        })
+        self.pointers
+            .iter()
+            .filter_map(Weak::upgrade)
+            .for_each(|pointer| {
+                let data = pointer.pointer().wingy_data();
+                callback(pointer.as_ref(), data);
+            })
     }
 
     /// Compute the bounds for the surface size of the surface.
@@ -340,7 +350,10 @@ impl WindowState {
                 configure_bounds.0.unwrap_or(NonZeroU32::new(1).unwrap()),
                 configure_bounds.1.unwrap_or(NonZeroU32::new(1).unwrap()),
             );
-            (configure_bounds.0.and(width), configure_bounds.1.and(height))
+            (
+                configure_bounds.0.and(width),
+                configure_bounds.1.and(height),
+            )
         } else {
             configure_bounds
         }
@@ -359,7 +372,7 @@ impl WindowState {
                 return Err(RequestError::NotSupported(NotSupportedError::new(
                     "drag_resize_window is not supported for WindowType::Popup",
                 )));
-            },
+            }
         };
 
         if let Some((seat, serial)) = &self.touch_down {
@@ -384,7 +397,7 @@ impl WindowState {
                 return Err(RequestError::NotSupported(NotSupportedError::new(
                     "drag_window is not supported for WindowType::Popup",
                 )));
-            },
+            }
         };
 
         if let Some((seat, serial)) = &self.touch_down {
@@ -479,17 +492,25 @@ impl WindowState {
     pub fn request_surface_size(&mut self, surface_size: Size) -> PhysicalSize<u32> {
         match &self.window {
             WindowType::Window { last_configure, .. } => {
-                if last_configure.as_ref().map(Self::is_stateless).unwrap_or(true) {
+                if last_configure
+                    .as_ref()
+                    .map(Self::is_stateless)
+                    .unwrap_or(true)
+                {
                     self.resize(surface_size.to_logical(self.scale_factor()))
                 }
-            },
-            WindowType::Popup { popup, xdg_positioner, .. } => {
+            }
+            WindowType::Popup {
+                popup,
+                xdg_positioner,
+                ..
+            } => {
                 let size = surface_size.to_logical(self.scale_factor());
                 xdg_positioner.set_size(size.width, size.height);
                 if popup.xdg_popup().version() >= 3 {
                     popup.reposition(xdg_positioner, 0);
                 }
-            },
+            }
         }
 
         self.surface_size_physical()
@@ -516,7 +537,10 @@ impl WindowState {
                 );
             }
 
-            (frame.location(), frame.add_borders(self.size.width, self.size.height).into())
+            (
+                frame.location(),
+                frame.add_borders(self.size.width, self.size.height).into(),
+            )
         } else {
             ((0, 0), self.size)
         };
@@ -547,9 +571,15 @@ impl WindowState {
     }
 
     pub(crate) fn set_maximized(&self, maximized: bool) {
-        let Some(xdg_toplevel) = self.window.xdg_toplevel() else { return };
+        let Some(xdg_toplevel) = self.window.xdg_toplevel() else {
+            return;
+        };
 
-        if maximized { xdg_toplevel.set_maximized() } else { xdg_toplevel.unset_maximized() }
+        if maximized {
+            xdg_toplevel.set_maximized()
+        } else {
+            xdg_toplevel.unset_maximized()
+        }
     }
 
     pub(crate) fn fullscreen(&self) -> Option<Fullscreen> {
@@ -576,14 +606,16 @@ impl WindowState {
         match fullscreen {
             Some(Fullscreen::Borderless(monitor)) => {
                 let output = monitor.as_ref().and_then(|monitor| {
-                    monitor.cast_ref::<output::MonitorHandle>().map(|handle| &handle.proxy)
+                    monitor
+                        .cast_ref::<output::MonitorHandle>()
+                        .map(|handle| &handle.proxy)
                 });
 
                 xdg_toplevel.set_fullscreen(output)
-            },
+            }
             Some(_) => {
                 warn!("this fullscreen mode is ignored on Wayland");
-            },
+            }
             None => xdg_toplevel.unset_fullscreen(),
         }
     }
@@ -619,7 +651,9 @@ impl WindowState {
 
     /// Set maximum inner window size.
     pub fn set_min_surface_size(&mut self, size: Option<LogicalSize<u32>>) {
-        let Some(xdg_toplevel) = self.window.xdg_toplevel() else { return };
+        let Some(xdg_toplevel) = self.window.xdg_toplevel() else {
+            return;
+        };
 
         // Ensure that the window has the right minimum size.
         let mut size = size.unwrap_or(MIN_WINDOW_SIZE);
@@ -639,7 +673,9 @@ impl WindowState {
 
     /// Set maximum inner window size.
     pub fn set_max_surface_size(&mut self, size: Option<LogicalSize<u32>>) {
-        let Some(xdg_toplevel) = self.window.xdg_toplevel() else { return };
+        let Some(xdg_toplevel) = self.window.xdg_toplevel() else {
+            return;
+        };
 
         let size = size.map(|size| {
             self.frame
@@ -675,7 +711,9 @@ impl WindowState {
     }
 
     pub fn show_window_menu(&self, position: LogicalPosition<u32>) {
-        let Some(xdg_toplevel) = self.xdg_toplevel() else { return };
+        let Some(xdg_toplevel) = self.xdg_toplevel() else {
+            return;
+        };
 
         if let Some((seat, serial)) = &self.touch_down {
             xdg_toplevel.show_window_menu(seat, *serial, position.x as _, position.y as _);
@@ -732,7 +770,7 @@ impl WindowState {
             None => {
                 info!("Blur manager unavailable, unable to change blur");
                 return false;
-            },
+            }
         };
 
         let blur = match self.blur.as_ref() {
@@ -740,7 +778,7 @@ impl WindowState {
             None => {
                 self.blur = Some(mgr.new_blur_effect(self.window.wl_surface(), &self.queue_handle));
                 self.blur.as_ref().unwrap()
-            },
+            }
         };
 
         if let Ok(region) = Region::new(&*self.compositor) {
@@ -779,14 +817,16 @@ impl WindowState {
 
     /// Set the window's icon
     pub fn set_window_icon(&mut self, window_icon: Option<wingy_core::icon::Icon>) {
-        let Some(xdg_toplevel) = self.xdg_toplevel() else { return };
+        let Some(xdg_toplevel) = self.xdg_toplevel() else {
+            return;
+        };
 
         let xdg_toplevel_icon_manager = match self.xdg_toplevel_icon_manager.as_ref() {
             Some(xdg_toplevel_icon_manager) => xdg_toplevel_icon_manager,
             None => {
                 warn!("`xdg_toplevel_icon_manager_v1` is not supported");
                 return;
-            },
+            }
         };
 
         let (toplevel_icon, xdg_toplevel_icon) = match window_icon {
@@ -797,7 +837,7 @@ impl WindowState {
                     Err(error) => {
                         warn!("Error setting window icon: {error}");
                         return;
-                    },
+                    }
                 };
 
                 let xdg_toplevel_icon =
@@ -806,7 +846,7 @@ impl WindowState {
                 toplevel_icon.add_buffer(&xdg_toplevel_icon);
 
                 (Some(toplevel_icon), Some(xdg_toplevel_icon))
-            },
+            }
             None => (None, None),
         };
 
@@ -861,7 +901,8 @@ impl WindowState {
     }
 
     pub fn surface_resize_increments(&self) -> Option<PhysicalSize<u32>> {
-        self.resize_increments().map(|size| logical_to_physical_rounded(size, self.scale_factor()))
+        self.resize_increments()
+            .map(|size| logical_to_physical_rounded(size, self.scale_factor()))
     }
 
     pub fn surface_size_physical(&self) -> PhysicalSize<u32> {

@@ -53,7 +53,10 @@ pub struct ActiveEventLoop {
 
 impl ActiveEventLoop {
     pub fn new() -> Self {
-        Self { runner: runner::Shared::new(), modifiers: ModifiersShared::default() }
+        Self {
+            runner: runner::Shared::new(),
+            modifiers: ModifiersShared::default(),
+        }
     }
 
     pub(crate) fn run(&self, app: Box<dyn ApplicationHandler>) {
@@ -87,10 +90,14 @@ impl ActiveEventLoop {
                 }
             });
 
-            runner.send_events(clear_modifiers.into_iter().chain(iter::once(Event::WindowEvent {
-                window_id,
-                event: WindowEvent::Focused(false),
-            })));
+            runner.send_events(
+                clear_modifiers
+                    .into_iter()
+                    .chain(iter::once(Event::WindowEvent {
+                        window_id,
+                        event: WindowEvent::Focused(false),
+                    })),
+            );
         });
 
         let runner = self.runner.clone();
@@ -117,8 +124,10 @@ impl ActiveEventLoop {
 
         if focused {
             canvas.has_focus.set(true);
-            self.runner
-                .send_event(Event::WindowEvent { window_id, event: WindowEvent::Focused(true) })
+            self.runner.send_event(Event::WindowEvent {
+                window_id,
+                event: WindowEvent::Focused(true),
+            })
         }
 
         let runner = self.runner.clone();
@@ -234,7 +243,12 @@ impl ActiveEventLoop {
 
                 runner.send_events(focus.into_iter().chain(iter::once(Event::WindowEvent {
                     window_id,
-                    event: WindowEvent::PointerEntered { device_id, primary, position, kind },
+                    event: WindowEvent::PointerEntered {
+                        device_id,
+                        primary,
+                        position,
+                        kind,
+                    },
                 })))
             }
         });
@@ -386,7 +400,11 @@ impl ActiveEventLoop {
 
         let runner = self.runner.clone();
         canvas.on_dark_mode(move |is_dark_mode| {
-            let theme = if is_dark_mode { Theme::Dark } else { Theme::Light };
+            let theme = if is_dark_mode {
+                Theme::Dark
+            } else {
+                Theme::Light
+            };
             runner.send_event(Event::WindowEvent {
                 window_id,
                 event: WindowEvent::ThemeChanged(theme),
@@ -469,7 +487,9 @@ impl ActiveEventLoop {
         self.runner
             .monitor()
             .is_extended()
-            .ok_or(NotSupportedError::new("has_multiple_screens is not supported"))
+            .ok_or(NotSupportedError::new(
+                "has_multiple_screens is not supported",
+            ))
     }
 
     pub(crate) fn request_detailed_monitor_permission(&self) -> MonitorPermissionFuture {
@@ -517,7 +537,10 @@ impl RootActiveEventLoop for ActiveEventLoop {
     }
 
     fn primary_monitor(&self) -> Option<CoremMonitorHandle> {
-        self.runner.monitor().primary_monitor().map(|monitor| CoremMonitorHandle(Arc::new(monitor)))
+        self.runner
+            .monitor()
+            .primary_monitor()
+            .map(|monitor| CoremMonitorHandle(Arc::new(monitor)))
     }
 
     fn listen_device_events(&self, allowed: DeviceEvents) {
@@ -525,8 +548,13 @@ impl RootActiveEventLoop for ActiveEventLoop {
     }
 
     fn system_theme(&self) -> Option<Theme> {
-        backend::is_dark_mode(self.runner.window())
-            .map(|is_dark_mode| if is_dark_mode { Theme::Dark } else { Theme::Light })
+        backend::is_dark_mode(self.runner.window()).map(|is_dark_mode| {
+            if is_dark_mode {
+                Theme::Dark
+            } else {
+                Theme::Light
+            }
+        })
     }
 
     fn set_control_flow(&self, control_flow: ControlFlow) {

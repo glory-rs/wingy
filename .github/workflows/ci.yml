@@ -12,6 +12,17 @@ on:
 permissions:
   contents: read
 jobs:
+  spelling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.release_ref || github.sha }}
+          persist-credentials: false
+      - uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
+        with:
+          config: typos.toml
   windows:
     name: validate-windows
     runs-on: windows-latest
@@ -37,9 +48,11 @@ jobs:
           python-version: '3.13'
       - name: Prepare compiler
         run: |
-          rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy
+          rustup toolchain install 1.99.0 --profile minimal --component clippy
           if ($LASTEXITCODE) { throw 'Toolchain installation failed' }
-          rustup default 1.95.0
+          rustup toolchain install nightly --profile minimal --component rustfmt
+          if ($LASTEXITCODE) { throw 'Nightly rustfmt installation failed' }
+          rustup default 1.99.0
           python scripts/library_lockfiles.py
           if ($LASTEXITCODE) { throw 'Library dependency resolution failed' }
       - name: Validate source and release plan
@@ -48,7 +61,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Release tooling tests failed' }
           python scripts/release.py
           if ($LASTEXITCODE) { throw 'Release plan failed' }
-          cargo fmt --all -- --check
+          cargo +nightly fmt --all -- --check
           if ($LASTEXITCODE) { throw 'Formatting failed' }
       - name: Validate publication archive on release tags
         if: startsWith(github.ref, 'refs/tags/wingy-v')
@@ -89,8 +102,8 @@ jobs:
           ref: ${{ inputs.release_ref || github.sha }}
       - name: Install compiler and platform libraries
         run: |
-          rustup toolchain install 1.98.0 --profile minimal
-          rustup default 1.98.0
+          rustup toolchain install 1.99.0 --profile minimal
+          rustup default 1.99.0
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev xvfb
       - name: Check native backends and run common tests
@@ -112,8 +125,8 @@ jobs:
           ref: ${{ inputs.release_ref || github.sha }}
       - name: Install compiler and UIKit target
         run: |
-          rustup toolchain install 1.98.0 --profile minimal --target aarch64-apple-darwin --target aarch64-apple-ios-sim
-          rustup default 1.98.0
+          rustup toolchain install 1.99.0 --profile minimal --target aarch64-apple-darwin --target aarch64-apple-ios-sim
+          rustup default 1.99.0
       - name: Check AppKit and UIKit backends
         run: |
           python scripts/library_lockfiles.py
@@ -135,8 +148,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rustup toolchain install 1.98.0 --profile minimal --target aarch64-linux-android
-          rustup default 1.98.0
+          rustup toolchain install 1.99.0 --profile minimal --target aarch64-linux-android
+          rustup default 1.99.0
           ndk="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
           if [ -z "$ndk" ]; then ndk=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1); fi
           test -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang"
@@ -163,8 +176,8 @@ jobs:
           ref: ${{ inputs.release_ref || github.sha }}
       - name: Install compiler and targets
         run: |
-          rustup toolchain install 1.98.0 --profile minimal --target wasm32-unknown-unknown,x86_64-unknown-redox
-          rustup default 1.98.0
+          rustup toolchain install 1.99.0 --profile minimal --target wasm32-unknown-unknown,x86_64-unknown-redox
+          rustup default 1.99.0
       - name: Check Web and Orbital backends
         run: |
           python scripts/library_lockfiles.py

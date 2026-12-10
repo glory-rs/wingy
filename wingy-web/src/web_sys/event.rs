@@ -52,7 +52,11 @@ pub fn raw_button(event: &MouseEvent) -> Option<u16> {
     if button == -1 {
         None
     } else {
-        Some(button.try_into().expect("unexpected negative mouse button value"))
+        Some(
+            button
+                .try_into()
+                .expect("unexpected negative mouse button value"),
+        )
     }
 }
 
@@ -96,7 +100,7 @@ impl WebPointerType {
             r#type => {
                 warn!("found unknown pointer type: {type}");
                 None
-            },
+            }
         }
     }
 }
@@ -111,7 +115,7 @@ pub fn pointer_kind(event: &PointerEvent, pointer_id: i32) -> PointerKind {
             } else {
                 TabletToolKind::Pen
             })
-        },
+        }
         None => PointerKind::Unknown,
     }
 }
@@ -146,13 +150,14 @@ pub fn pointer_source(event: &PointerEvent, kind: PointerKind) -> PointerSource 
                     x: event.tilt_x().try_into().expect("found invalid `tiltX`"),
                     y: event.tilt_y().try_into().expect("found invalid `tiltY`"),
                 }),
-                angle: event
-                    .altitude_angle()
-                    .map(|altitude| TabletToolAngle { altitude, azimuth: event.azimuth_angle() }),
+                angle: event.altitude_angle().map(|altitude| TabletToolAngle {
+                    altitude,
+                    azimuth: event.azimuth_angle(),
+                }),
             };
 
             PointerSource::TabletTool { kind: tool, data }
-        },
+        }
         _ => PointerSource::Unknown,
     }
 }
@@ -171,7 +176,10 @@ pub fn pointer_position(event: &MouseEvent) -> LogicalPosition<f64> {
 
     let event: &MouseEventExt = event.unchecked_ref();
 
-    LogicalPosition { x: event.offset_x(), y: event.offset_y() }
+    LogicalPosition {
+        x: event.offset_x(),
+        y: event.offset_y(),
+    }
 }
 
 // TODO: Remove this when Firefox supports correct movement values in coalesced events and browsers
@@ -180,7 +188,10 @@ pub fn pointer_position(event: &MouseEvent) -> LogicalPosition<f64> {
 // See <https://github.com/w3c/pointerlock/issues/42>.
 pub enum MouseDelta {
     Chromium,
-    Gecko { old_position: LogicalPosition<f64>, old_delta: LogicalPosition<f64> },
+    Gecko {
+        old_position: LogicalPosition<f64>,
+        old_delta: LogicalPosition<f64>,
+    },
     Other,
 }
 
@@ -204,18 +215,21 @@ impl MouseDelta {
         match self {
             MouseDelta::Chromium => {
                 PhysicalPosition::new(event.movement_x(), event.movement_y()).into()
-            },
-            MouseDelta::Gecko { old_position, old_delta } => {
+            }
+            MouseDelta::Gecko {
+                old_position,
+                old_delta,
+            } => {
                 let new_position = pointer_position(event);
                 let x = new_position.x - old_position.x + old_delta.x;
                 let y = new_position.y - old_position.y + old_delta.y;
                 *old_position = new_position;
                 *old_delta = LogicalPosition::new(0., 0.);
                 LogicalPosition::new(x, y).into()
-            },
+            }
             MouseDelta::Other => {
                 LogicalPosition::new(event.movement_x(), event.movement_y()).into()
-            },
+            }
         }
     }
 }
@@ -232,7 +246,7 @@ pub fn mouse_scroll_delta(
         WheelEvent::DOM_DELTA_PIXEL => {
             let delta = LogicalPosition::new(x, y).to_physical(super::scale_factor(window));
             Some(MouseScrollDelta::PixelDelta(delta))
-        },
+        }
         _ => None,
     }
 }
@@ -245,7 +259,7 @@ pub fn key_code(event: &KeyboardEvent) -> PhysicalKey {
         Err(err) => {
             tracing::warn!("unknown keyboard input: {err}");
             PhysicalKey::Unidentified(NativeKeyCode::Unidentified)
-        },
+        }
     }
 }
 
@@ -255,7 +269,7 @@ pub fn key(event: &KeyboardEvent) -> Key {
     match key.parse() {
         Ok(NamedKey::Unidentified) => {
             Key::Unidentified(NativeKey::Web(SmolStr::new("Unidentified")))
-        },
+        }
         Ok(NamedKey::Dead) => Key::Dead(None),
         Ok(named) => Key::Named(named),
         Err(_) => Key::Character(SmolStr::new(key)),
@@ -282,7 +296,7 @@ pub fn key_location(event: &KeyboardEvent) -> KeyLocation {
         location => {
             tracing::warn!("Unexpected key location: {location}");
             KeyLocation::Standard
-        },
+        }
     }
 }
 
@@ -328,9 +342,14 @@ pub fn pointer_move_event(event: PointerEvent) -> impl Iterator<Item = PointerEv
     // make a single iterator depending on the availability of coalesced events
     if has_coalesced_events_support(&event) {
         None.into_iter().chain(
-            Some(event.get_coalesced_events().into_iter().map(PointerEvent::unchecked_from_js))
-                .into_iter()
-                .flatten(),
+            Some(
+                event
+                    .get_coalesced_events()
+                    .into_iter()
+                    .map(PointerEvent::unchecked_from_js),
+            )
+            .into_iter()
+            .flatten(),
         )
     } else {
         Some(event).into_iter().chain(None.into_iter().flatten())

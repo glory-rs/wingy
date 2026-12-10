@@ -36,7 +36,10 @@ struct Application {
 
 impl Application {
     fn new() -> Self {
-        Self { surface: None, last_clipboard_fetch: None }
+        Self {
+            surface: None,
+            last_clipboard_fetch: None,
+        }
     }
 }
 
@@ -70,7 +73,7 @@ impl ApplicationHandler for Application {
                             Ok(()) => info!("Copied"),
                             Err(err) => error!("Failed to set clipboard: {err}"),
                         }
-                    },
+                    }
                     Key::Character(ref c) if c == "v" => {
                         let result = event_loop.clipboard().and_then(|id| {
                             let Some(id) = id else {
@@ -82,14 +85,16 @@ impl ApplicationHandler for Application {
 
                             info!("Types: {:#?}", data_transfer.available_types());
 
-                            event_loop.fetch_data_transfer(id, &TypeHint::Plaintext).map(Some)
+                            event_loop
+                                .fetch_data_transfer(id, &TypeHint::Plaintext)
+                                .map(Some)
                         });
 
                         match result {
                             Ok(serial) => self.last_clipboard_fetch = serial,
                             Err(err) => error!("Failed to read clipboard: {err}"),
                         }
-                    },
+                    }
                     Key::Character(ref c) if c == "p" => {
                         let Some(ext) = event_loop.primary_selection_ext() else {
                             info!("Primary selection is not supported");
@@ -109,10 +114,10 @@ impl ApplicationHandler for Application {
                             Ok(()) => info!("Copied to primary selection"),
                             Err(err) => error!("Failed to set primary selection: {err}"),
                         }
-                    },
-                    _ => {},
+                    }
+                    _ => {}
                 }
-            },
+            }
             WindowEvent::PointerButton {
                 button: ButtonSource::Mouse(MouseButton::Middle),
                 state,
@@ -133,15 +138,19 @@ impl ApplicationHandler for Application {
 
                     info!("Types: {:#?}", data_transfer.available_types());
 
-                    event_loop.fetch_data_transfer(id, &TypeHint::Plaintext).map(Some)
+                    event_loop
+                        .fetch_data_transfer(id, &TypeHint::Plaintext)
+                        .map(Some)
                 });
 
                 match result {
                     Ok(serial) => self.last_clipboard_fetch = serial,
                     Err(err) => error!("Failed to read primary selection: {err}"),
                 }
-            },
-            WindowEvent::DataTransferReceived { ref value, serial, .. } => {
+            }
+            WindowEvent::DataTransferReceived {
+                ref value, serial, ..
+            } => {
                 assert_eq!(self.last_clipboard_fetch, Some(serial));
 
                 match value.type_().hint() {
@@ -150,21 +159,21 @@ impl ApplicationHandler for Application {
                             return;
                         };
                         info!("Pasted {text:?}");
-                    },
+                    }
                     _ => {
                         unreachable!("Received a type we didn't ask for!");
-                    },
+                    }
                 }
-            },
+            }
             WindowEvent::RedrawRequested => {
                 let surface = self.surface.as_mut().unwrap();
                 surface.window().pre_present_notify();
                 fill::fill(surface);
-            },
+            }
             WindowEvent::CloseRequested => {
                 event_loop.exit();
-            },
-            _ => {},
+            }
+            _ => {}
         }
     }
 }

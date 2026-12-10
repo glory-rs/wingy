@@ -51,8 +51,13 @@ type WaylandDispatcher = calloop::Dispatcher<'static, WaylandSource<WingyState>,
 
 #[derive(Debug)]
 pub(crate) enum Event {
-    WindowEvent { window_id: WindowId, event: WindowEvent },
-    DeviceEvent { event: DeviceEvent },
+    WindowEvent {
+        window_id: WindowId,
+        event: WindowEvent,
+    },
+    DeviceEvent {
+        event: DeviceEvent,
+    },
 }
 
 /// The Wayland event loop.
@@ -103,7 +108,9 @@ impl EventLoop {
 
         // NOTE: do a roundtrip after binding the globals to prevent potential
         // races with the server.
-        event_queue.roundtrip(&mut wingy_state).map_err(|err| os_error!(err))?;
+        event_queue
+            .roundtrip(&mut wingy_state)
+            .map_err(|err| os_error!(err))?;
 
         // Register Wayland source.
         let wayland_source = WaylandSource::new(connection.clone(), event_queue);
@@ -140,10 +147,13 @@ impl EventLoop {
 
         event_loop
             .handle()
-            .insert_source(event_loop_awakener_source, move |_, _, wingy_state: &mut WingyState| {
-                // Mark that we have something to dispatch.
-                wingy_state.dispatched_events = true;
-            })
+            .insert_source(
+                event_loop_awakener_source,
+                move |_, _, wingy_state: &mut WingyState| {
+                    // Mark that we have something to dispatch.
+                    wingy_state.dispatched_events = true;
+                },
+            )
             .map_err(|err| os_error!(err))?;
 
         let handle = Arc::new(OwnedDisplayHandle::new(connection));
@@ -182,13 +192,13 @@ impl EventLoop {
             match self.pump_app_events(None, &mut app) {
                 PumpStatus::Exit(0) => {
                     break Ok(());
-                },
+                }
                 PumpStatus::Exit(code) => {
                     break Err(EventLoopError::ExitFailure(code));
-                },
+                }
                 _ => {
                     continue;
-                },
+                }
             }
         };
 
@@ -257,7 +267,7 @@ impl EventLoop {
                     ControlFlow::Poll => Some(Duration::ZERO),
                     ControlFlow::WaitUntil(wait_deadline) => {
                         Some(wait_deadline.saturating_duration_since(start))
-                    },
+                    }
                 };
                 min_timeout(control_flow_timeout, timeout)
             };
@@ -290,14 +300,23 @@ impl EventLoop {
             // to be considered here
             let cause = match self.control_flow() {
                 ControlFlow::Poll => StartCause::Poll,
-                ControlFlow::Wait => StartCause::WaitCancelled { start, requested_resume: None },
+                ControlFlow::Wait => StartCause::WaitCancelled {
+                    start,
+                    requested_resume: None,
+                },
                 ControlFlow::WaitUntil(deadline) => {
                     if Instant::now() < deadline {
-                        StartCause::WaitCancelled { start, requested_resume: Some(deadline) }
+                        StartCause::WaitCancelled {
+                            start,
+                            requested_resume: Some(deadline),
+                        }
                     } else {
-                        StartCause::ResumeTimeReached { start, requested_resume: deadline }
+                        StartCause::ResumeTimeReached {
+                            start,
+                            requested_resume: deadline,
+                        }
                     }
-                },
+                }
             };
 
             // Reduce spurious wake-ups.
@@ -421,7 +440,11 @@ impl EventLoop {
             }
 
             if compositor_update.close_window {
-                app.window_event(&self.active_event_loop, window_id, WindowEvent::CloseRequested);
+                app.window_event(
+                    &self.active_event_loop,
+                    window_id,
+                    WindowEvent::CloseRequested,
+                );
             }
         }
 
@@ -437,10 +460,10 @@ impl EventLoop {
                     if self.with_state(|state| state.windows.get_mut().contains_key(&window_id)) {
                         app.window_event(&self.active_event_loop, window_id, event)
                     }
-                },
+                }
                 Event::DeviceEvent { event } => {
                     app.device_event(&self.active_event_loop, None, event)
-                },
+                }
             }
         }
 
@@ -456,10 +479,10 @@ impl EventLoop {
                     if self.with_state(|state| state.windows.get_mut().contains_key(&window_id)) {
                         app.window_event(&self.active_event_loop, window_id, event)
                     }
-                },
+                }
                 Event::DeviceEvent { event } => {
                     app.device_event(&self.active_event_loop, None, event)
-                },
+                }
             }
         }
 
@@ -489,8 +512,13 @@ impl EventLoop {
             }
 
             let event = self.with_state(|state| {
-                let mut window =
-                    state.windows.get_mut().get_mut(window_id).unwrap().lock().unwrap();
+                let mut window = state
+                    .windows
+                    .get_mut()
+                    .get_mut(window_id)
+                    .unwrap()
+                    .lock()
+                    .unwrap();
 
                 if window.frame_callback_state() == FrameCallbackState::Requested {
                     return None;
@@ -499,8 +527,10 @@ impl EventLoop {
                 // Reset the frame callbacks state.
                 window.frame_callback_reset();
                 let window_requests = state.window_requests.get_mut();
-                let mut redraw_requested =
-                    window_requests.get(window_id).unwrap().take_redraw_requested();
+                let mut redraw_requested = window_requests
+                    .get(window_id)
+                    .unwrap()
+                    .take_redraw_requested();
 
                 // Redraw the frame while at it.
                 redraw_requested |= window.refresh_frame();
@@ -538,7 +568,7 @@ impl EventLoop {
                     }
 
                     refresh
-                },
+                }
                 None => false,
             });
         }
@@ -707,10 +737,12 @@ impl RootActiveEventLoop for ActiveEventLoop {
             CustomCursorSource::Image(cursor_image) => cursor_image,
             _ => {
                 return Err(CustomCursorError::UnsupportedSource);
-            },
+            }
         };
 
-        Ok(CoreCustomCursor(Arc::new(WaylandCustomCursor(cursor_image))))
+        Ok(CoreCustomCursor(Arc::new(WaylandCustomCursor(
+            cursor_image,
+        ))))
     }
 
     #[inline]
@@ -726,11 +758,11 @@ impl RootActiveEventLoop for ActiveEventLoop {
             WindowType::Window => {
                 let window = crate::Window::new(self, window_attributes)?;
                 Ok(Box::new(window))
-            },
+            }
             WindowType::Popup => {
                 let popup = crate::Popup::new(self, window_attributes)?;
                 Ok(Box::new(popup))
-            },
+            }
             _ => panic!("Unknown WindowType"),
         }
     }
@@ -786,7 +818,9 @@ impl RootActiveEventLoop for ActiveEventLoop {
         action_mask: &[DndAction],
         icon: Option<DragIcon>,
     ) -> Result<DataTransferId, TransferError> {
-        self.state.borrow_mut().start_drag(&self.queue_handle, source, send_data, action_mask, icon)
+        self.state
+            .borrow_mut()
+            .start_drag(&self.queue_handle, source, send_data, action_mask, icon)
     }
 
     fn clipboard(&self) -> Result<Option<DataTransferId>, TransferError> {
@@ -794,7 +828,9 @@ impl RootActiveEventLoop for ActiveEventLoop {
     }
 
     fn set_clipboard(&self, send_data: Box<dyn DataTransferSend>) -> Result<(), TransferError> {
-        self.state.borrow_mut().set_clipboard(&self.queue_handle, send_data)
+        self.state
+            .borrow_mut()
+            .set_clipboard(&self.queue_handle, send_data)
     }
 
     fn primary_selection_ext(&self) -> Option<&dyn PrimarySelectionExt> {
@@ -815,7 +851,9 @@ impl PrimarySelectionExt for ActiveEventLoop {
         &self,
         send_data: Box<dyn DataTransferSend>,
     ) -> Result<(), TransferError> {
-        self.state.borrow_mut().set_primary_selection(&self.queue_handle, send_data)
+        self.state
+            .borrow_mut()
+            .set_primary_selection(&self.queue_handle, send_data)
     }
 }
 
@@ -896,11 +934,18 @@ impl PumpEventNotifier {
 
         let (read, write) = match pipe::pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK) {
             Ok((read, write)) => (read, write),
-            Err(_) => return Self { control, handle: None, worker_waker: None },
+            Err(_) => {
+                return Self {
+                    control,
+                    handle: None,
+                    worker_waker: None,
+                };
+            }
         };
 
-        let handle =
-            std::thread::Builder::new().name(String::from("pump_events mon")).spawn(move || {
+        let handle = std::thread::Builder::new()
+            .name(String::from("pump_events mon"))
+            .spawn(move || {
                 let (lock, cvar) = &*control_thread;
                 'outer: loop {
                     let mut wait = lock.lock().unwrap();
@@ -940,7 +985,11 @@ impl PumpEventNotifier {
             warn!("failed to spawn pump_events wake-up thread: {err}");
         }
 
-        PumpEventNotifier { control, handle: handle.ok(), worker_waker: Some(write) }
+        PumpEventNotifier {
+            control,
+            handle: handle.ok(),
+            worker_waker: Some(write),
+        }
     }
 }
 
@@ -958,5 +1007,7 @@ enum PumpEventNotifierAction {
 /// equates to an infinite timeout, not a zero timeout (so can't just use
 /// `Option::min`)
 fn min_timeout(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
-    a.map_or(b, |a_timeout| b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout))))
+    a.map_or(b, |a_timeout| {
+        b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout)))
+    })
 }

@@ -27,11 +27,17 @@ pub enum StartCause {
     /// guaranteed to be equal to or after the requested resume time.
     ///
     /// [`ControlFlow::WaitUntil`]: crate::event_loop::ControlFlow::WaitUntil
-    ResumeTimeReached { start: Instant, requested_resume: Instant },
+    ResumeTimeReached {
+        start: Instant,
+        requested_resume: Instant,
+    },
 
     /// Sent if the OS has new events to send to the window, after a wait was requested. Contains
     /// the moment the wait was requested and the resume time, if requested.
-    WaitCancelled { start: Instant, requested_resume: Option<Instant> },
+    WaitCancelled {
+        start: Instant,
+        requested_resume: Option<Instant>,
+    },
 
     /// Sent if the event loop is being resumed after the loop's control flow was set to
     /// [`ControlFlow::Poll`].
@@ -48,7 +54,10 @@ pub enum StartCause {
 #[non_exhaustive]
 pub enum WindowEvent {
     /// The activation token was delivered back and now could be used.
-    ActivationTokenDone { serial: AsyncRequestSerial, token: ActivationToken },
+    ActivationTokenDone {
+        serial: AsyncRequestSerial,
+        token: ActivationToken,
+    },
 
     /// The size of the window's surface has changed.
     ///
@@ -377,7 +386,10 @@ pub enum WindowEvent {
     /// ## Platform-specific
     ///
     /// - Only available on **Wayland**.
-    HoldGesture { device_id: Option<DeviceId>, phase: TouchPhase },
+    HoldGesture {
+        device_id: Option<DeviceId>,
+        phase: TouchPhase,
+    },
 
     /// Two-finger pinch gesture, often used for magnification.
     ///
@@ -911,8 +923,8 @@ pub struct KeyEvent {
     ///         ..
     ///     } => {
     ///         // The physical key `W` was pressed, and it was not a repeat
-    ///     },
-    ///     _ => {}, // Handle other events
+    ///     }
+    ///     _ => {} // Handle other events
     /// }
     /// ```
     pub repeat: bool,
@@ -962,7 +974,10 @@ pub struct Modifiers {
 impl Modifiers {
     /// Create a new modifiers from state and pressed mods.
     pub fn new(state: ModifiersState, pressed_mods: ModifiersKeys) -> Self {
-        Self { state, pressed_mods }
+        Self {
+            state,
+            pressed_mods,
+        }
     }
 
     /// The logical state of the modifiers.
@@ -1021,7 +1036,10 @@ impl Modifiers {
 
 impl From<ModifiersState> for Modifiers {
     fn from(value: ModifiersState) -> Self {
-        Self { state: value, pressed_mods: Default::default() }
+        Self {
+            state: value,
+            pressed_mods: Default::default(),
+        }
     }
 }
 
@@ -1174,13 +1192,16 @@ impl Force {
     /// Passing in a [`TabletToolAngle`], returns the perpendicular force.
     pub fn normalized(&self, angle: Option<TabletToolAngle>) -> f64 {
         match self {
-            Force::Calibrated { force, max_possible_force } => {
+            Force::Calibrated {
+                force,
+                max_possible_force,
+            } => {
                 let force = match angle {
                     Some(TabletToolAngle { altitude, .. }) => force / altitude.sin(),
                     None => *force,
                 };
                 force / max_possible_force
-            },
+            }
             Force::Normalized(force) => *force,
         }
     }
@@ -1256,7 +1277,11 @@ pub struct TabletToolData {
 impl TabletToolData {
     /// Returns [`TabletToolTilt`] if present or calculates it from [`TabletToolAngle`].
     pub fn tilt(self) -> Option<TabletToolTilt> {
-        if let Some(tilt) = self.tilt { Some(tilt) } else { self.angle.map(TabletToolAngle::tilt) }
+        if let Some(tilt) = self.tilt {
+            Some(tilt)
+        } else {
+            self.angle.map(TabletToolAngle::tilt)
+        }
     }
 
     /// Returns [`TabletToolAngle`] if present or calculates it from [`TabletToolTilt`].
@@ -1392,7 +1417,10 @@ pub struct TabletToolAngle {
 
 impl Default for TabletToolAngle {
     fn default() -> Self {
-        Self { altitude: f64::consts::FRAC_2_PI, azimuth: 0. }
+        Self {
+            altitude: f64::consts::FRAC_2_PI,
+            azimuth: 0.,
+        }
     }
 }
 
@@ -1440,7 +1468,10 @@ impl TabletToolAngle {
             y = f64::atan(f64::sin(self.azimuth) / altitude);
         }
 
-        TabletToolTilt { x: x.to_degrees().round() as i8, y: y.to_degrees().round() as i8 }
+        TabletToolTilt {
+            x: x.to_degrees().round() as i8,
+            y: y.to_degrees().round() as i8,
+        }
     }
 }
 
@@ -1822,28 +1853,97 @@ mod tests {
 
         // See <https://github.com/web-platform-tests/wpt/blob/5af3e9c2a2aba76ade00f0dbc3486e50a74a4506/pointerevents/pointerevent_tiltX_tiltY_to_azimuth_altitude.html#L11-L23>.
         const TILT_TO_ANGLE: &[(TabletToolTilt, TabletToolAngle)] = &[
-            (TabletToolTilt { x: 0, y: 0 }, TabletToolAngle { altitude: FRAC_PI_2, azimuth: 0. }),
-            (TabletToolTilt { x: 0, y: 90 }, TabletToolAngle { altitude: 0., azimuth: FRAC_PI_2 }),
+            (
+                TabletToolTilt { x: 0, y: 0 },
+                TabletToolAngle {
+                    altitude: FRAC_PI_2,
+                    azimuth: 0.,
+                },
+            ),
+            (
+                TabletToolTilt { x: 0, y: 90 },
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: FRAC_PI_2,
+                },
+            ),
             (
                 TabletToolTilt { x: 0, y: -90 },
-                TabletToolAngle { altitude: 0., azimuth: 3. * FRAC_PI_2 },
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: 3. * FRAC_PI_2,
+                },
             ),
-            (TabletToolTilt { x: 90, y: 0 }, TabletToolAngle { altitude: 0., azimuth: 0. }),
-            (TabletToolTilt { x: 90, y: 90 }, TabletToolAngle { altitude: 0., azimuth: 0. }),
-            (TabletToolTilt { x: 90, y: -90 }, TabletToolAngle { altitude: 0., azimuth: 0. }),
-            (TabletToolTilt { x: -90, y: 0 }, TabletToolAngle { altitude: 0., azimuth: PI }),
-            (TabletToolTilt { x: -90, y: 90 }, TabletToolAngle { altitude: 0., azimuth: 0. }),
-            (TabletToolTilt { x: -90, y: -90 }, TabletToolAngle { altitude: 0., azimuth: 0. }),
+            (
+                TabletToolTilt { x: 90, y: 0 },
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: 0.,
+                },
+            ),
+            (
+                TabletToolTilt { x: 90, y: 90 },
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: 0.,
+                },
+            ),
+            (
+                TabletToolTilt { x: 90, y: -90 },
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: 0.,
+                },
+            ),
+            (
+                TabletToolTilt { x: -90, y: 0 },
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: PI,
+                },
+            ),
+            (
+                TabletToolTilt { x: -90, y: 90 },
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: 0.,
+                },
+            ),
+            (
+                TabletToolTilt { x: -90, y: -90 },
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: 0.,
+                },
+            ),
             (
                 TabletToolTilt { x: 0, y: 45 },
-                TabletToolAngle { altitude: FRAC_PI_4, azimuth: FRAC_PI_2 },
+                TabletToolAngle {
+                    altitude: FRAC_PI_4,
+                    azimuth: FRAC_PI_2,
+                },
             ),
             (
                 TabletToolTilt { x: 0, y: -45 },
-                TabletToolAngle { altitude: FRAC_PI_4, azimuth: 3. * FRAC_PI_2 },
+                TabletToolAngle {
+                    altitude: FRAC_PI_4,
+                    azimuth: 3. * FRAC_PI_2,
+                },
             ),
-            (TabletToolTilt { x: 45, y: 0 }, TabletToolAngle { altitude: FRAC_PI_4, azimuth: 0. }),
-            (TabletToolTilt { x: -45, y: 0 }, TabletToolAngle { altitude: FRAC_PI_4, azimuth: PI }),
+            (
+                TabletToolTilt { x: 45, y: 0 },
+                TabletToolAngle {
+                    altitude: FRAC_PI_4,
+                    azimuth: 0.,
+                },
+            ),
+            (
+                TabletToolTilt { x: -45, y: 0 },
+                TabletToolAngle {
+                    altitude: FRAC_PI_4,
+                    azimuth: PI,
+                },
+            ),
         ];
 
         for (tilt, angle) in TILT_TO_ANGLE {
@@ -1852,22 +1952,67 @@ mod tests {
 
         // See <https://github.com/web-platform-tests/wpt/blob/5af3e9c2a2aba76ade00f0dbc3486e50a74a4506/pointerevents/pointerevent_tiltX_tiltY_to_azimuth_altitude.html#L38-L46>.
         const ANGLE_TO_TILT: &[(TabletToolAngle, TabletToolTilt)] = &[
-            (TabletToolAngle { altitude: 0., azimuth: 0. }, TabletToolTilt { x: 90, y: 0 }),
-            (TabletToolAngle { altitude: FRAC_PI_4, azimuth: 0. }, TabletToolTilt { x: 45, y: 0 }),
-            (TabletToolAngle { altitude: FRAC_PI_2, azimuth: 0. }, TabletToolTilt { x: 0, y: 0 }),
-            (TabletToolAngle { altitude: 0., azimuth: FRAC_PI_2 }, TabletToolTilt { x: 0, y: 90 }),
             (
-                TabletToolAngle { altitude: FRAC_PI_4, azimuth: FRAC_PI_2 },
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: 0.,
+                },
+                TabletToolTilt { x: 90, y: 0 },
+            ),
+            (
+                TabletToolAngle {
+                    altitude: FRAC_PI_4,
+                    azimuth: 0.,
+                },
+                TabletToolTilt { x: 45, y: 0 },
+            ),
+            (
+                TabletToolAngle {
+                    altitude: FRAC_PI_2,
+                    azimuth: 0.,
+                },
+                TabletToolTilt { x: 0, y: 0 },
+            ),
+            (
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: FRAC_PI_2,
+                },
+                TabletToolTilt { x: 0, y: 90 },
+            ),
+            (
+                TabletToolAngle {
+                    altitude: FRAC_PI_4,
+                    azimuth: FRAC_PI_2,
+                },
                 TabletToolTilt { x: 0, y: 45 },
             ),
-            (TabletToolAngle { altitude: 0., azimuth: PI }, TabletToolTilt { x: -90, y: 0 }),
-            (TabletToolAngle { altitude: FRAC_PI_4, azimuth: PI }, TabletToolTilt { x: -45, y: 0 }),
             (
-                TabletToolAngle { altitude: 0., azimuth: 3. * FRAC_PI_2 },
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: PI,
+                },
+                TabletToolTilt { x: -90, y: 0 },
+            ),
+            (
+                TabletToolAngle {
+                    altitude: FRAC_PI_4,
+                    azimuth: PI,
+                },
+                TabletToolTilt { x: -45, y: 0 },
+            ),
+            (
+                TabletToolAngle {
+                    altitude: 0.,
+                    azimuth: 3. * FRAC_PI_2,
+                },
                 TabletToolTilt { x: 0, y: -90 },
             ),
             (
-                TabletToolAngle { altitude: FRAC_PI_4, azimuth: 3. * FRAC_PI_2 },
+                TabletToolAngle {
+                    altitude: FRAC_PI_4,
+                    azimuth: 3. * FRAC_PI_2,
+                },
                 TabletToolTilt { x: 0, y: -45 },
             ),
         ];
@@ -1882,10 +2027,16 @@ mod tests {
         let force = event::Force::Normalized(0.0);
         assert_eq!(force.normalized(None), 0.0);
 
-        let force2 = event::Force::Calibrated { force: 5.0, max_possible_force: 2.5 };
+        let force2 = event::Force::Calibrated {
+            force: 5.0,
+            max_possible_force: 2.5,
+        };
         assert_eq!(force2.normalized(None), 2.0);
 
-        let force3 = event::Force::Calibrated { force: 5.0, max_possible_force: 2.5 };
+        let force3 = event::Force::Calibrated {
+            force: 5.0,
+            max_possible_force: 2.5,
+        };
         assert_eq!(
             force3.normalized(Some(event::TabletToolAngle {
                 altitude: std::f64::consts::PI / 2.0,
@@ -1915,6 +2066,10 @@ mod tests {
         HashSet::new().insert(event::MouseButton::Left.clone());
         HashSet::new().insert(event::Ime::Enabled);
 
-        let _ = event::Force::Calibrated { force: 0.0, max_possible_force: 0.0 }.clone();
+        let _ = event::Force::Calibrated {
+            force: 0.0,
+            max_possible_force: 0.0,
+        }
+        .clone();
     }
 }

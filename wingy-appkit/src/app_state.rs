@@ -56,7 +56,9 @@ pub(super) struct AppState {
 // SAFETY: Creating `MainThreadBound` in a `const` context, where there is no concept of the
 // main thread.
 static GLOBAL: MainThreadBound<OnceCell<Rc<AppState>>> =
-    MainThreadBound::new(OnceCell::new(), unsafe { MainThreadMarker::new_unchecked() });
+    MainThreadBound::new(OnceCell::new(), unsafe {
+        MainThreadMarker::new_unchecked()
+    });
 
 impl AppState {
     pub(super) fn setup_global(
@@ -109,13 +111,18 @@ impl AppState {
         F: FnOnce(Retained<WindowDelegate>) -> R + Send,
         R: Send,
     {
-        self.windows.borrow_mut().get(&id)?.get_on_main(move |delegate| delegate.load().map(func))
+        self.windows
+            .borrow_mut()
+            .get(&id)?
+            .get_on_main(move |delegate| delegate.load().map(func))
     }
 
     pub fn register_window(&self, window: &Retained<WindowDelegate>, mtm: MainThreadMarker) {
         let id = window.id();
         let window_downgraded = Weak::from_retained(window);
-        self.windows.borrow_mut().insert(id, MainThreadBound::new(window_downgraded, mtm));
+        self.windows
+            .borrow_mut()
+            .insert(id, MainThreadBound::new(window_downgraded, mtm));
     }
 
     // NOTE: This notification will, globally, only be emitted once,
@@ -137,8 +144,9 @@ impl AppState {
             // See:
             // - https://github.com/rust-windowing/winit/issues/261
             // - https://github.com/rust-windowing/winit/issues/3958
-            let is_bundled =
-                NSRunningApplication::currentApplication().bundleIdentifier().is_some();
+            let is_bundled = NSRunningApplication::currentApplication()
+                .bundleIdentifier()
+                .is_some();
             if !is_bundled {
                 app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
             }
@@ -319,7 +327,10 @@ impl AppState {
         self: &Rc<Self>,
         callback: impl FnOnce(&mut dyn ApplicationHandler, &ActiveEventLoop),
     ) {
-        let event_loop = ActiveEventLoop { app_state: Rc::clone(self), mtm: self.mtm };
+        let event_loop = ActiveEventLoop {
+            app_state: Rc::clone(self),
+            mtm: self.mtm,
+        };
         self.event_handler.handle(|app| callback(app, &event_loop));
     }
 
@@ -347,14 +358,23 @@ impl AppState {
         let start = self.start_time.get().unwrap();
         let cause = match self.control_flow() {
             ControlFlow::Poll => StartCause::Poll,
-            ControlFlow::Wait => StartCause::WaitCancelled { start, requested_resume: None },
+            ControlFlow::Wait => StartCause::WaitCancelled {
+                start,
+                requested_resume: None,
+            },
             ControlFlow::WaitUntil(requested_resume) => {
                 if Instant::now() >= requested_resume {
-                    StartCause::ResumeTimeReached { start, requested_resume }
+                    StartCause::ResumeTimeReached {
+                        start,
+                        requested_resume,
+                    }
                 } else {
-                    StartCause::WaitCancelled { start, requested_resume: Some(requested_resume) }
+                    StartCause::WaitCancelled {
+                        start,
+                        requested_resume: Some(requested_resume),
+                    }
                 }
-            },
+            }
         };
 
         self.with_handler(|app, event_loop| app.new_events(event_loop, cause));
@@ -395,7 +415,9 @@ impl AppState {
             ControlFlow::Poll => Some(Instant::now()),
             ControlFlow::WaitUntil(instant) => Some(instant),
         };
-        self.waker.borrow_mut().start_at(min_timeout(wait_timeout, app_timeout));
+        self.waker
+            .borrow_mut()
+            .start_at(min_timeout(wait_timeout, app_timeout));
     }
 
     pub fn data_transfer(&self) -> &DataTransferState {
@@ -408,7 +430,11 @@ impl AppState {
         windows
             .iter()
             .find_map(|(id, window)| window.get(mtm).load()?.has_focus().then_some(*id))
-            .or_else(|| windows.iter().find_map(|(id, window)| window.get(mtm).load().map(|_| *id)))
+            .or_else(|| {
+                windows
+                    .iter()
+                    .find_map(|(id, window)| window.get(mtm).load().map(|_| *id))
+            })
     }
 }
 
@@ -416,5 +442,7 @@ impl AppState {
 /// equates to an infinite timeout, not a zero timeout (so can't just use
 /// `Option::min`)
 fn min_timeout(a: Option<Instant>, b: Option<Instant>) -> Option<Instant> {
-    a.map_or(b, |a_timeout| b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout))))
+    a.map_or(b, |a_timeout| {
+        b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout)))
+    })
 }

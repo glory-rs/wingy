@@ -83,13 +83,23 @@ impl DataObject {
         if let Some(png) = unsafe { read_registered_format(data_obj, "PNG") }?
             && !png.is_empty()
         {
-            data.insert(TypeHint::Image { extension_hint: Some("png") }, SendData::Bytes(png));
+            data.insert(
+                TypeHint::Image {
+                    extension_hint: Some("png"),
+                },
+                SendData::Bytes(png),
+            );
         }
 
         if let Some(mut svg) = unsafe { read_registered_format(data_obj, "image/svg+xml") }? {
             svg.truncate(svg.iter().position(|&byte| byte == 0).unwrap_or(svg.len()));
             if !svg.is_empty() {
-                data.insert(TypeHint::Image { extension_hint: Some("svg") }, SendData::Bytes(svg));
+                data.insert(
+                    TypeHint::Image {
+                        extension_hint: Some("svg"),
+                    },
+                    SendData::Bytes(svg),
+                );
             }
         }
 
@@ -97,7 +107,10 @@ impl DataObject {
     }
 
     fn resolve(&self, requested: TypeHint) -> Option<TypeHint> {
-        self.data.keys().copied().find(|stored| stored.matches(&requested))
+        self.data
+            .keys()
+            .copied()
+            .find(|stored| stored.matches(&requested))
     }
 }
 
@@ -191,12 +204,12 @@ fn file_path_to_uri(path: &Path) -> Option<String> {
                 uri.push('/');
                 uri.push(letter.to_ascii_uppercase() as char);
                 uri.push(':');
-            },
+            }
             Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
                 uri.extend(percent_encode(server.to_str()?.as_bytes(), URI_SEGMENT));
                 uri.push('/');
                 uri.extend(percent_encode(share.to_str()?.as_bytes(), URI_SEGMENT));
-            },
+            }
             _ => return None,
         },
         _ => return None,
@@ -207,7 +220,9 @@ fn file_path_to_uri(path: &Path) -> Option<String> {
         return None;
     }
     for component in components {
-        let Component::Normal(segment) = component else { return None };
+        let Component::Normal(segment) = component else {
+            return None;
+        };
         uri.push('/');
         uri.extend(percent_encode(segment.to_str()?.as_bytes(), URI_SEGMENT));
     }
@@ -360,7 +375,7 @@ impl TypedData for WinTypedData {
             SendData::Bytes(bytes) => Some(Box::new(io::Cursor::new(bytes.clone()))),
             SendData::String(string) => {
                 Some(Box::new(io::Cursor::new(string.clone().into_bytes())))
-            },
+            }
             // Windows URI drag-and-drop can't be neatly expressed as a binary blob.
             SendData::Uris(_) => None,
             _ => None,
@@ -409,7 +424,9 @@ impl FileDropHandler {
         send_event: Box<dyn Fn(WindowEvent)>,
     ) -> FileDropHandler {
         let data = Box::new(FileDropHandlerData {
-            interface: IDropTarget { lpVtbl: &DROP_TARGET_VTBL as *const IDropTargetVtbl },
+            interface: IDropTarget {
+                lpVtbl: &DROP_TARGET_VTBL as *const IDropTargetVtbl,
+            },
             refcount: AtomicUsize::new(1),
             window,
             runner,
@@ -417,7 +434,9 @@ impl FileDropHandler {
             active_data_transfer_id: None,
             drop_target_helper: None,
         });
-        FileDropHandler { data: Box::into_raw(data) }
+        FileDropHandler {
+            data: Box::into_raw(data),
+        }
     }
 
     /// Lazy-create the shell drop-target helper. Returns `None` if creation failed; callers
@@ -526,7 +545,10 @@ impl FileDropHandler {
         let wid = WindowId::from_raw(drop_handler.window.addr());
 
         let data = Arc::new(unsafe { DataObject::from_idataobject(pDataObj) }.unwrap_or_default());
-        drop_handler.runner.data_transfer().register_drag(data_transfer_id, wid, data);
+        drop_handler
+            .runner
+            .data_transfer()
+            .register_drag(data_transfer_id, wid, data);
 
         let pt_screen = POINT { x: pt.x, y: pt.y };
         let mut pt_client = pt_screen;
@@ -542,8 +564,10 @@ impl FileDropHandler {
         // Get actions after the event handler has run, so that we update it based on the user's
         // supplied info.
         {
-            let actions =
-                drop_handler.runner.data_transfer().current_drag_actions(data_transfer_id);
+            let actions = drop_handler
+                .runner
+                .data_transfer()
+                .current_drag_actions(data_transfer_id);
             let source_allowed = unsafe { pdwEffect.read() };
 
             let new_effect = pick_effect(&actions, grfKeyState, source_allowed);
@@ -594,8 +618,10 @@ impl FileDropHandler {
         }
         let position = PhysicalPosition::new(pt_client.x as f64, pt_client.y as f64);
 
-        let proposed_action =
-            drop_handler.runner.data_transfer().proposed_dnd_action(data_transfer_id, effects);
+        let proposed_action = drop_handler
+            .runner
+            .data_transfer()
+            .proposed_dnd_action(data_transfer_id, effects);
 
         (drop_handler.send_event)(WindowEvent::DragPosition {
             id: data_transfer_id,
@@ -605,7 +631,10 @@ impl FileDropHandler {
 
         // Get actions after the event handler has run, so that we update it based on the user's
         // supplied info.
-        let actions = drop_handler.runner.data_transfer().current_drag_actions(data_transfer_id);
+        let actions = drop_handler
+            .runner
+            .data_transfer()
+            .current_drag_actions(data_transfer_id);
         let new_effect = pick_effect(&actions, grfKeyState, effects);
         unsafe {
             pdwEffect.write(new_effect);
@@ -625,8 +654,13 @@ impl FileDropHandler {
             return E_ABORT;
         };
 
-        (drop_handler.send_event)(WindowEvent::DragLeft { id: data_transfer_id });
-        drop_handler.runner.data_transfer().remove_drag(data_transfer_id);
+        (drop_handler.send_event)(WindowEvent::DragLeft {
+            id: data_transfer_id,
+        });
+        drop_handler
+            .runner
+            .data_transfer()
+            .remove_drag(data_transfer_id);
 
         if let Some(helper) = drop_handler.drop_target_helper {
             let vtbl = unsafe { Self::helper_vtbl(helper) };
@@ -653,8 +687,10 @@ impl FileDropHandler {
         };
 
         let effects = unsafe { pdwEffect.read() };
-        let proposed_action =
-            drop_handler.runner.data_transfer().proposed_dnd_action(data_transfer_id, effects);
+        let proposed_action = drop_handler
+            .runner
+            .data_transfer()
+            .proposed_dnd_action(data_transfer_id, effects);
 
         let pt_screen = POINT { x: pt.x, y: pt.y };
         let mut pt_client = pt_screen;
@@ -675,11 +711,15 @@ impl FileDropHandler {
         {
             // Get actions after the event handler has run, so that we update it based on the user's
             // supplied info.
-            let actions =
-                drop_handler.runner.data_transfer().current_drag_actions(data_transfer_id);
+            let actions = drop_handler
+                .runner
+                .data_transfer()
+                .current_drag_actions(data_transfer_id);
             let source_allowed = unsafe { pdwEffect.read() };
-            let proposed_action =
-                drop_handler.runner.data_transfer().proposed_dnd_action(data_transfer_id, effects);
+            let proposed_action = drop_handler
+                .runner
+                .data_transfer()
+                .proposed_dnd_action(data_transfer_id, effects);
 
             // Negotiate the effect first so we can pick the right outgoing event. If the app
             // rejected the drop (e.g. via `set_valid_actions(none())`), `pick_effect` returns
@@ -688,9 +728,14 @@ impl FileDropHandler {
             // otherwise target and source see contradictory outcomes.
             let effect = pick_effect(&actions, grfKeyState, source_allowed);
             let event = if effect == DROPEFFECT_NONE {
-                WindowEvent::DragLeft { id: data_transfer_id }
+                WindowEvent::DragLeft {
+                    id: data_transfer_id,
+                }
             } else {
-                WindowEvent::DragDropped { id: data_transfer_id, proposed_action }
+                WindowEvent::DragDropped {
+                    id: data_transfer_id,
+                    proposed_action,
+                }
             };
             (drop_handler.send_event)(event);
             unsafe {
@@ -700,7 +745,12 @@ impl FileDropHandler {
             if let Some(helper) = drop_handler.drop_target_helper {
                 let vtbl = unsafe { Self::helper_vtbl(helper) };
                 unsafe {
-                    (vtbl.Drop)(helper.as_ptr(), pDataObj as *mut IDataObject, &pt_screen, effect);
+                    (vtbl.Drop)(
+                        helper.as_ptr(),
+                        pDataObj as *mut IDataObject,
+                        &pt_screen,
+                        effect,
+                    );
                 }
             }
         }
@@ -709,9 +759,14 @@ impl FileDropHandler {
         // the data; safe to release the cache. Self-drop: the handler is buffered and hasn't
         // run yet, so defer cleanup until after `dispatch_buffered_events` drains.
         if drop_handler.runner.source_drag.get().is_some() {
-            drop_handler.runner.defer_source_drag_cleanup(data_transfer_id);
+            drop_handler
+                .runner
+                .defer_source_drag_cleanup(data_transfer_id);
         } else {
-            drop_handler.runner.data_transfer().remove_drag(data_transfer_id);
+            drop_handler
+                .runner
+                .data_transfer()
+                .remove_drag(data_transfer_id);
         }
 
         S_OK
@@ -916,8 +971,12 @@ impl DataTransferState {
         window_id: WindowId,
         data: Arc<DataObject>,
     ) {
-        *self.drag.borrow_mut() =
-            Some(DragState { id, window_id, data, actions: Default::default() });
+        *self.drag.borrow_mut() = Some(DragState {
+            id,
+            window_id,
+            data,
+            actions: Default::default(),
+        });
     }
 
     pub(crate) fn remove_drag(&self, id: DataTransferId) {
@@ -928,12 +987,19 @@ impl DataTransferState {
     }
 
     pub(crate) fn drag_state(&self, id: DataTransferId) -> Option<Ref<'_, DragState>> {
-        Ref::filter_map(self.drag.borrow(), |state| state.as_ref().filter(|s| s.id == id)).ok()
+        Ref::filter_map(self.drag.borrow(), |state| {
+            state.as_ref().filter(|s| s.id == id)
+        })
+        .ok()
     }
 
     pub(crate) fn current_drag_actions(&self, id: DataTransferId) -> Ref<'_, [DndAction]> {
         Ref::map(self.drag.borrow(), |state| {
-            state.as_ref().filter(|s| s.id == id).map(|s| &s.actions[..]).unwrap_or_default()
+            state
+                .as_ref()
+                .filter(|s| s.id == id)
+                .map(|s| &s.actions[..])
+                .unwrap_or_default()
         })
     }
 
@@ -943,7 +1009,7 @@ impl DataTransferState {
                 state.actions.clear();
                 state.actions.extend_from_slice(actions);
                 true
-            },
+            }
             _ => false,
         }
     }
@@ -953,16 +1019,19 @@ impl DataTransferState {
         id: DataTransferId,
         effects: DropEffect,
     ) -> Option<DndAction> {
-        self.current_drag_actions(id).iter().copied().find(|action| {
-            let effect = match action {
-                DndAction::Move => DROPEFFECT_MOVE,
-                DndAction::Copy => DROPEFFECT_COPY,
-                DndAction::Link => DROPEFFECT_LINK,
-                _ => return false,
-            };
+        self.current_drag_actions(id)
+            .iter()
+            .copied()
+            .find(|action| {
+                let effect = match action {
+                    DndAction::Move => DROPEFFECT_MOVE,
+                    DndAction::Copy => DROPEFFECT_COPY,
+                    DndAction::Link => DROPEFFECT_LINK,
+                    _ => return false,
+                };
 
-            (effects & effect) != 0
-        })
+                (effects & effect) != 0
+            })
     }
 
     pub(crate) fn clipboard_transfer_id(&self) -> Result<DataTransferId, TransferError> {
@@ -1056,20 +1125,27 @@ fn cf_formats_for_hint(hint: TypeHint) -> Vec<(u16, TypeHint)> {
         TypeHint::Plaintext => vec![(CF_UNICODETEXT, hint)],
         TypeHint::UriList => vec![(CF_HDROP, hint)],
         TypeHint::Html => one(register_clipboard_format("HTML Format"), hint),
-        TypeHint::Image { extension_hint: Some("png") } => {
-            one(register_clipboard_format("PNG"), hint)
-        },
-        TypeHint::Image { extension_hint: Some("svg") } => {
-            one(register_clipboard_format("image/svg+xml"), hint)
-        },
-        TypeHint::Image { extension_hint: None } => {
+        TypeHint::Image {
+            extension_hint: Some("png"),
+        } => one(register_clipboard_format("PNG"), hint),
+        TypeHint::Image {
+            extension_hint: Some("svg"),
+        } => one(register_clipboard_format("image/svg+xml"), hint),
+        TypeHint::Image {
+            extension_hint: None,
+        } => {
             // Fan out to every concrete image format we can produce.
             let mut out = Vec::new();
             if let Some(cf) = register_clipboard_format("PNG") {
-                out.push((cf, TypeHint::Image { extension_hint: Some("png") }));
+                out.push((
+                    cf,
+                    TypeHint::Image {
+                        extension_hint: Some("png"),
+                    },
+                ));
             }
             out
-        },
+        }
         _ => Vec::new(),
     }
 }
@@ -1164,7 +1240,9 @@ fn build_html_clipboard_format(html: &str) -> Vec<u8> {
     let body: Cow<'_, str> = if html.contains(START_MARKER) {
         Cow::Borrowed(html)
     } else {
-        Cow::Owned(format!("<html><body>\r\n{START_MARKER}{html}{END_MARKER}\r\n</body></html>"))
+        Cow::Owned(format!(
+            "<html><body>\r\n{START_MARKER}{html}{END_MARKER}\r\n</body></html>"
+        ))
     };
 
     const HEADER_LEN: usize = concat!(
@@ -1204,14 +1282,14 @@ unsafe fn send_data_to_stgmedium(data: SendData, hint: TypeHint) -> Option<STGME
             // EndFragment header. Targets parse the header before reading the wrapped HTML.
             let bytes = build_html_clipboard_format(&s);
             alloc_hglobal_from(&bytes)?
-        },
+        }
         SendData::String(s) => {
             // UTF-16 + NUL - used for `CF_UNICODETEXT` and other text-ish registered formats.
             let utf16 = util::encode_wide(&s);
             let utf16_bytes =
                 unsafe { std::slice::from_raw_parts(utf16.as_ptr() as *const u8, utf16.len() * 2) };
             alloc_hglobal_from(utf16_bytes)?
-        },
+        }
         SendData::Uris(paths) => {
             // CF_HDROP: `DROPFILES` header + double-NUL-terminated UTF-16 path list.
             let mut wide: Vec<u16> = Vec::new();
@@ -1255,7 +1333,7 @@ unsafe fn send_data_to_stgmedium(data: SendData, hint: TypeHint) -> Option<STGME
                 GlobalUnlock(hglobal);
             }
             hglobal
-        },
+        }
         SendData::Bytes(b) => alloc_hglobal_from(&b)?,
         _ => return None,
     };
@@ -1274,8 +1352,14 @@ fn variant_matches_hint(hint: TypeHint, data: &SendData) -> bool {
     matches!(
         (hint, data),
         (TypeHint::UriList, SendData::Uris(_))
-            | (TypeHint::Plaintext | TypeHint::Html | TypeHint::Rtf, SendData::String(_))
-            | (TypeHint::Image { .. } | TypeHint::Audio { .. }, SendData::Bytes(_))
+            | (
+                TypeHint::Plaintext | TypeHint::Html | TypeHint::Rtf,
+                SendData::String(_)
+            )
+            | (
+                TypeHint::Image { .. } | TypeHint::Audio { .. },
+                SendData::Bytes(_)
+            )
     )
 }
 
@@ -1381,7 +1465,11 @@ impl SourceFormatEnumerator {
         if !pcelt_fetched.is_null() {
             unsafe { *pcelt_fetched = to_copy as u32 };
         }
-        if to_copy < celt as usize { S_FALSE } else { S_OK }
+        if to_copy < celt as usize {
+            S_FALSE
+        } else {
+            S_OK
+        }
     }
 
     unsafe extern "system" fn Skip(this: *mut IEnumFORMATETC, celt: u32) -> HRESULT {
@@ -1605,7 +1693,10 @@ impl SourceDataObjectData {
         };
         // Replace any earlier entry with the same format - last-write-wins matches what real
         // shell apps do and avoids growing the vec unboundedly on repeated SetData calls.
-        if let Some(slot) = extras.iter_mut().find(|(f, _)| f.cfFormat == format.cfFormat) {
+        if let Some(slot) = extras
+            .iter_mut()
+            .find(|(f, _)| f.cfFormat == format.cfFormat)
+        {
             slot.0 = format;
             slot.1 = OwnedStgMedium(medium);
         } else {
@@ -1692,7 +1783,9 @@ pub(crate) struct SourceDataObject {
 
 impl SourceDataObject {
     pub(crate) fn new(send_data: Box<dyn DataTransferSend>) -> Self {
-        Self { data: SourceDataObjectData::new_boxed(send_data) }
+        Self {
+            data: SourceDataObjectData::new_boxed(send_data),
+        }
     }
 
     pub(crate) fn interface_ptr(&self) -> *mut c_void {
@@ -1726,7 +1819,9 @@ com_iunknown_impl!(DropSourceData, &IID_IDropSource);
 impl DropSourceData {
     fn new_boxed() -> *mut Self {
         Box::into_raw(Box::new(Self {
-            interface: IDropSourceInterface { lpVtbl: &DROP_SOURCE_VTBL as *const IDropSourceVtbl },
+            interface: IDropSourceInterface {
+                lpVtbl: &DROP_SOURCE_VTBL as *const IDropSourceVtbl,
+            },
             refcount: AtomicUsize::new(1),
         }))
     }
@@ -1772,7 +1867,9 @@ pub(crate) struct DropSource {
 
 impl DropSource {
     pub(crate) fn new() -> Self {
-        Self { data: DropSourceData::new_boxed() }
+        Self {
+            data: DropSourceData::new_boxed(),
+        }
     }
 
     pub(crate) fn interface_ptr(&self) -> *mut c_void {
@@ -1855,7 +1952,12 @@ pub(crate) unsafe fn apply_drag_image(
     // pixel.
     let dst = unsafe { std::slice::from_raw_parts_mut(bits_ptr as *mut u8, rgba.len()) };
     for (src_px, dst_px) in rgba.chunks_exact(4).zip(dst.chunks_exact_mut(4)) {
-        let (r, g, b, a) = (src_px[0] as u32, src_px[1] as u32, src_px[2] as u32, src_px[3]);
+        let (r, g, b, a) = (
+            src_px[0] as u32,
+            src_px[1] as u32,
+            src_px[2] as u32,
+            src_px[3],
+        );
         dst_px[0] = ((b * a as u32) / 255) as u8;
         dst_px[1] = ((g * a as u32) / 255) as u8;
         dst_px[2] = ((r * a as u32) / 255) as u8;
@@ -1882,8 +1984,14 @@ pub(crate) unsafe fn apply_drag_image(
     // offset where the cursor sits (negative values mean the icon extends up/left of the
     // cursor). Negate to translate between the two conventions.
     let sdi = SHDRAGIMAGE {
-        sizeDragImage: windows_sys::Win32::Foundation::SIZE { cx: width as i32, cy: height as i32 },
-        ptOffset: POINT { x: -offset_x, y: -offset_y },
+        sizeDragImage: windows_sys::Win32::Foundation::SIZE {
+            cx: width as i32,
+            cy: height as i32,
+        },
+        ptOffset: POINT {
+            x: -offset_x,
+            y: -offset_y,
+        },
         hbmpDragImage: hbitmap,
         crColorKey: 0xffff_ffff, // CLR_NONE - use the alpha channel
     };
@@ -1945,7 +2053,11 @@ mod tests {
             Err(TransferError::Failed)
         ));
         assert!(state.clipboard.borrow().is_none());
-        assert!(state.clipboard_transfer_id_with(7, || Ok(DataObject::default())).is_ok());
+        assert!(
+            state
+                .clipboard_transfer_id_with(7, || Ok(DataObject::default()))
+                .is_ok()
+        );
     }
 
     fn parse_offset(buf: &[u8], name: &str) -> usize {
@@ -1978,14 +2090,20 @@ mod tests {
     fn disk_path_round_trips_through_uri() {
         let uri = file_path_to_uri(Path::new(r"C:\Users\me\my file.txt")).unwrap();
         assert_eq!(uri, "file:///C:/Users/me/my%20file.txt");
-        assert_eq!(uri_to_file_path(&uri).unwrap(), PathBuf::from(r"C:\Users\me\my file.txt"));
+        assert_eq!(
+            uri_to_file_path(&uri).unwrap(),
+            PathBuf::from(r"C:\Users\me\my file.txt")
+        );
     }
 
     #[test]
     fn unc_path_round_trips_through_uri() {
         let uri = file_path_to_uri(Path::new(r"\\server\share\dir\file.txt")).unwrap();
         assert_eq!(uri, "file://server/share/dir/file.txt");
-        assert_eq!(uri_to_file_path(&uri).unwrap(), PathBuf::from(r"\\server\share\dir\file.txt"));
+        assert_eq!(
+            uri_to_file_path(&uri).unwrap(),
+            PathBuf::from(r"\\server\share\dir\file.txt")
+        );
     }
 
     #[test]
@@ -1997,7 +2115,10 @@ mod tests {
     fn percent_and_unicode_round_trip() {
         let uri = file_path_to_uri(Path::new(r"C:\100% café")).unwrap();
         assert_eq!(uri, "file:///C:/100%25%20caf%C3%A9");
-        assert_eq!(uri_to_file_path(&uri).unwrap(), PathBuf::from(r"C:\100% café"));
+        assert_eq!(
+            uri_to_file_path(&uri).unwrap(),
+            PathBuf::from(r"C:\100% café")
+        );
     }
 
     #[test]

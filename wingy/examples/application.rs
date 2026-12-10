@@ -113,7 +113,14 @@ impl Application {
         .into_iter()
         .collect();
 
-        Self { receiver, sender, context, custom_cursors, icon, windows: Default::default() }
+        Self {
+            receiver,
+            sender,
+            context,
+            custom_cursors,
+            icon,
+            windows: Default::default(),
+        }
     }
 
     fn create_window(
@@ -187,7 +194,7 @@ impl Application {
                         );
                     }
                 }
-            },
+            }
             _ => unreachable!("Tried to execute invalid action without `WindowId`"),
         }
     }
@@ -204,7 +211,7 @@ impl Application {
         match action {
             Action::CloseWindow => {
                 let _ = self.windows.remove(&window_id);
-            },
+            }
             Action::CreateNewWindow => {
                 #[cfg(any(x11_platform, wayland_platform))]
                 if let Err(err) = window.window.request_activation_token() {
@@ -216,7 +223,7 @@ impl Application {
                 if let Err(err) = self.create_window(event_loop, None) {
                     error!("Error creating new window: {err}");
                 }
-            },
+            }
             Action::ToggleResizeIncrements => window.toggle_resize_increments(),
             Action::ToggleCursorVisibility => window.toggle_cursor_visibility(),
             Action::ToggleResizable => window.toggle_resizable(),
@@ -224,29 +231,34 @@ impl Application {
             Action::ToggleFullscreen => window.toggle_fullscreen(),
             #[cfg(macos_platform)]
             Action::ToggleSimpleFullscreen => {
-                window.window.set_simple_fullscreen(!window.window.simple_fullscreen());
-            },
+                window
+                    .window
+                    .set_simple_fullscreen(!window.window.simple_fullscreen());
+            }
             #[cfg(macos_platform)]
             Action::ToggleBorderlessGame => {
                 let current = window.window.is_borderless_game();
                 window.window.set_borderless_game(!current);
                 info!("Borderless game: {}", !current);
-            },
+            }
             Action::ToggleMaximize => window.toggle_maximize(),
             Action::Minimize => window.minimize(),
             Action::NextCursor => window.next_cursor(),
             Action::NextCustomCursor => {
-                if let Err(err) = self.custom_cursors.as_ref().map(|c| window.next_custom_cursor(c))
+                if let Err(err) = self
+                    .custom_cursors
+                    .as_ref()
+                    .map(|c| window.next_custom_cursor(c))
                 {
                     error!("Error creating custom cursor: {err}");
                 }
-            },
+            }
             #[cfg(web_platform)]
             Action::UrlCustomCursor => {
                 if let Err(err) = window.url_custom_cursor(event_loop) {
                     error!("Error creating custom cursor from URL: {err}");
                 }
-            },
+            }
             #[cfg(web_platform)]
             Action::AnimationCustomCursor => {
                 if let Err(err) = self
@@ -256,7 +268,7 @@ impl Application {
                 {
                     error!("Error creating animated custom cursor: {err}");
                 }
-            },
+            }
             Action::CycleCursorGrab => window.cycle_cursor_grab(),
             Action::DragWindow => window.drag_window(),
             Action::DragResizeWindow => window.drag_resize_window(),
@@ -267,16 +279,18 @@ impl Application {
             Action::SetTheme(theme) => {
                 window.window.set_theme(theme);
                 // Get the resulting current theme to draw with
-                let actual_theme = theme.or_else(|| window.window.theme()).unwrap_or(Theme::Dark);
+                let actual_theme = theme
+                    .or_else(|| window.window.theme())
+                    .unwrap_or(Theme::Dark);
                 window.set_draw_theme(actual_theme);
-            },
+            }
             #[cfg(macos_platform)]
             Action::CreateNewTab => {
                 let tab_id = window.window.tabbing_identifier();
                 if let Err(err) = self.create_window(event_loop, Some(tab_id)) {
                     error!("Error creating new window: {err}");
                 }
-            },
+            }
             Action::RequestResize => window.swap_dimensions(),
             #[cfg(web_platform)]
             Action::DumpMonitors => {
@@ -291,23 +305,23 @@ impl Application {
                     let _ = sender.send(Action::DumpMonitors);
                     proxy.wake_up();
                 });
-            },
+            }
             #[cfg(not(web_platform))]
             Action::DumpMonitors => self.dump_monitors(event_loop),
             Action::Message => {
                 self.sender.send(Action::Message).unwrap();
                 event_loop.create_proxy().wake_up();
-            },
+            }
             Action::ToggleAnimatedFillColor => {
                 window.animated_fill_color = !window.animated_fill_color;
-            },
+            }
             Action::ToggleContinuousRedraw => {
                 window.continuous_redraw = !window.continuous_redraw;
                 window.window.request_redraw();
-            },
+            }
             Action::EmitSurfaceSize => {
                 window.toggle_emit_surface_size();
-            },
+            }
         }
     }
 
@@ -329,8 +343,10 @@ impl Application {
 
             if let Some(current_mode) = monitor.current_video_mode() {
                 let PhysicalSize { width, height } = current_mode.size();
-                let bits =
-                    current_mode.bit_depth().map(|bits| format!("x{bits}")).unwrap_or_default();
+                let bits = current_mode
+                    .bit_depth()
+                    .map(|bits| format!("x{bits}"))
+                    .unwrap_or_default();
                 let m_hz = current_mode
                     .refresh_rate_millihertz()
                     .map(|m_hz| format!(" @ {}.{} Hz", m_hz.get() / 1000, m_hz.get() % 1000))
@@ -347,7 +363,10 @@ impl Application {
             info!("  Available modes (width x height x bit-depth):");
             for mode in monitor.video_modes() {
                 let PhysicalSize { width, height } = mode.size();
-                let bits = mode.bit_depth().map(|bits| format!("x{bits}")).unwrap_or_default();
+                let bits = mode
+                    .bit_depth()
+                    .map(|bits| format!("x{bits}"))
+                    .unwrap_or_default();
                 let m_hz = mode
                     .refresh_rate_millihertz()
                     .map(|m_hz| format!(" @ {}.{} Hz", m_hz.get() / 1000, m_hz.get() % 1000))
@@ -359,16 +378,20 @@ impl Application {
 
     /// Process the key binding.
     fn process_key_binding(key: &str, mods: &ModifiersState) -> Option<Action> {
-        KEY_BINDINGS
-            .iter()
-            .find_map(|binding| binding.is_triggered_by(&key, mods).then_some(binding.action))
+        KEY_BINDINGS.iter().find_map(|binding| {
+            binding
+                .is_triggered_by(&key, mods)
+                .then_some(binding.action)
+        })
     }
 
     /// Process mouse binding.
     fn process_mouse_binding(button: MouseButton, mods: &ModifiersState) -> Option<Action> {
-        MOUSE_BINDINGS
-            .iter()
-            .find_map(|binding| binding.is_triggered_by(&button, mods).then_some(binding.action))
+        MOUSE_BINDINGS.iter().find_map(|binding| {
+            binding
+                .is_triggered_by(&button, mods)
+                .then_some(binding.action)
+        })
     }
 
     fn print_help(&self) {
@@ -416,21 +439,21 @@ impl ApplicationHandler for Application {
         match event {
             WindowEvent::SurfaceResized(size) => {
                 window.resize(size);
-            },
+            }
             WindowEvent::Focused(focused) => {
                 if focused {
                     info!("Window={window_id:?} focused");
                 } else {
                     info!("Window={window_id:?} unfocused");
                 }
-            },
+            }
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 info!("Window={window_id:?} changed scale to {scale_factor}");
-            },
+            }
             WindowEvent::ThemeChanged(theme) => {
                 info!("Theme changed to {theme:?}");
                 window.set_draw_theme(theme);
-            },
+            }
             WindowEvent::RedrawRequested => {
                 if let Err(err) = window.draw() {
                     error!("Error drawing window: {err}");
@@ -438,28 +461,32 @@ impl ApplicationHandler for Application {
                 if window.continuous_redraw {
                     window.window.request_redraw();
                 }
-            },
+            }
             WindowEvent::Occluded(occluded) => {
                 window.set_occluded(occluded);
-            },
+            }
             WindowEvent::CloseRequested => {
                 info!("Closing Window={window_id:?}");
                 self.windows.remove(&window_id);
-            },
+            }
             WindowEvent::ModifiersChanged(modifiers) => {
                 window.modifiers = modifiers.state();
                 info!("Modifiers changed to {:?}", window.modifiers);
-            },
+            }
             WindowEvent::MouseWheel { delta, .. } => match delta {
                 MouseScrollDelta::LineDelta(x, y) => {
                     info!("Mouse wheel Line Delta: ({x},{y})");
-                },
+                }
                 MouseScrollDelta::PixelDelta(px) => {
                     info!("Mouse wheel Pixel Delta: ({},{})", px.x, px.y);
-                },
+                }
                 _ => (),
             },
-            WindowEvent::KeyboardInput { event, is_synthetic: false, .. } => {
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic: false,
+                ..
+            } => {
                 let mods = window.modifiers;
 
                 // Dispatch actions only on press.
@@ -474,8 +501,13 @@ impl ApplicationHandler for Application {
                         self.handle_action_with_window(event_loop, window_id, action);
                     }
                 }
-            },
-            WindowEvent::PointerButton { button, state, is_macos_activation_click, .. } => {
+            }
+            WindowEvent::PointerButton {
+                button,
+                state,
+                is_macos_activation_click,
+                ..
+            } => {
                 info!("Pointer button {button:?} {state:?}");
                 // On macOS, drop both press and release of the click that activated this
                 // window — real apps would typically skip destructive or button-target
@@ -493,15 +525,15 @@ impl ApplicationHandler for Application {
                 {
                     self.handle_action_with_window(event_loop, window_id, action);
                 }
-            },
+            }
             WindowEvent::PointerLeft { .. } => {
                 info!("Pointer left Window={window_id:?}");
                 window.cursor_left();
-            },
+            }
             WindowEvent::PointerMoved { position, .. } => {
                 info!("Moved pointer to {position:?}");
                 window.cursor_moved(position);
-            },
+            }
             WindowEvent::ActivationTokenDone { token: _token, .. } => {
                 #[cfg(any(x11_platform, wayland_platform))]
                 {
@@ -510,7 +542,7 @@ impl ApplicationHandler for Application {
                         error!("Error creating new window: {err}");
                     }
                 }
-            },
+            }
             WindowEvent::PinchGesture { delta, .. } => {
                 window.zoom += delta;
                 let zoom = window.zoom;
@@ -519,7 +551,7 @@ impl ApplicationHandler for Application {
                 } else {
                     info!("Zoomed out {delta:.5} (now: {zoom:.5})");
                 }
-            },
+            }
             WindowEvent::RotationGesture { delta, .. } => {
                 window.rotated += delta;
                 let rotated = window.rotated;
@@ -528,15 +560,15 @@ impl ApplicationHandler for Application {
                 } else {
                     info!("Rotated clockwise {delta:.5} (now: {rotated:.5})");
                 }
-            },
+            }
             WindowEvent::PanGesture { delta, phase, .. } => {
                 window.panned.x += delta.x;
                 window.panned.y += delta.y;
                 info!("Panned ({delta:?})) (now: {:?}), {phase:?}", window.panned);
-            },
+            }
             WindowEvent::DoubleTapGesture { .. } => {
                 info!("Smart zoom");
-            },
+            }
             _ => (),
         }
     }
@@ -555,7 +587,8 @@ impl ApplicationHandler for Application {
         self.dump_monitors(event_loop);
 
         // Create initial window.
-        self.create_window(event_loop, None).expect("failed to create initial window");
+        self.create_window(event_loop, None)
+            .expect("failed to create initial window");
 
         self.print_help();
     }
@@ -776,7 +809,8 @@ impl WindowState {
     fn next_cursor(&mut self) {
         self.named_idx = (self.named_idx + 1) % CURSORS.len();
         info!("Setting cursor to \"{:?}\"", CURSORS[self.named_idx]);
-        self.window.set_cursor(Cursor::Icon(CURSORS[self.named_idx]));
+        self.window
+            .set_cursor(Cursor::Icon(CURSORS[self.named_idx]));
     }
 
     /// Pick the next custom cursor.
@@ -828,7 +862,9 @@ impl WindowState {
             (Some(width), Some(height)) => (width, height),
             _ => return,
         };
-        self.surface.resize(width, height).expect("failed to resize inner buffer");
+        self.surface
+            .resize(width, height)
+            .expect("failed to resize inner buffer");
 
         self.window.request_redraw();
     }
@@ -862,7 +898,7 @@ impl WindowState {
             None => {
                 info!("Drag-resize requires cursor to be inside the window");
                 return;
-            },
+            }
         };
 
         let win_size = self.window.surface_size();
@@ -974,7 +1010,11 @@ struct Binding<T: Eq> {
 
 impl<T: Eq> Binding<T> {
     const fn new(trigger: T, mods: ModifiersState, action: Action) -> Self {
-        Self { trigger, mods, action }
+        Self {
+            trigger,
+            mods,
+            action,
+        }
     }
 
     fn is_triggered_by(&self, trigger: &T, mods: &ModifiersState) -> bool {
@@ -1062,7 +1102,7 @@ impl Action {
             Action::DumpMonitors => {
                 "Request permission to query detailed monitor information and dump monitor \
                  information"
-            },
+            }
             Action::Message => "Prints a message through a user wake up",
             Action::ToggleAnimatedFillColor => "Toggle animated fill color",
             Action::ToggleContinuousRedraw => "Toggle continuous redraw",
@@ -1108,7 +1148,9 @@ fn load_icon(bytes: &[u8]) -> Icon {
         let rgba = image.into_raw();
         (rgba, width, height)
     };
-    RgbaIcon::new(icon_rgba, icon_width, icon_height).expect("Failed to open icon").into()
+    RgbaIcon::new(icon_rgba, icon_width, icon_height)
+        .expect("Failed to open icon")
+        .into()
 }
 
 fn modifiers_to_string(mods: ModifiersState) -> String {
@@ -1186,7 +1228,7 @@ fn window_attributes_x11(
             info!("Using X11 visual id {visual_id_str}");
             let visual_id = visual_id_str.parse()?;
             window_attributes = window_attributes.with_x11_visual(visual_id);
-        },
+        }
         Err(_) => info!("Set the X11_VISUAL_ID env variable to request specific X11 visual"),
     }
 
@@ -1195,10 +1237,10 @@ fn window_attributes_x11(
             info!("Placing the window on X11 screen {screen_id_str}");
             let screen_id = screen_id_str.parse()?;
             window_attributes = window_attributes.with_x11_screen(screen_id);
-        },
+        }
         Err(_) => {
             info!("Set the X11_SCREEN_ID env variable to place the window on non-default screen")
-        },
+        }
     }
 
     Ok(window_attributes)
@@ -1256,7 +1298,11 @@ const KEY_BINDINGS: &[Binding<&'static str>] = &[
     Binding::new("R", ModifiersState::ALT, Action::RequestResize),
     Binding::new("R", ModifiersState::SHIFT, Action::ToggleContinuousRedraw),
     // M.
-    Binding::new("M", ModifiersState::CONTROL.union(ModifiersState::ALT), Action::DumpMonitors),
+    Binding::new(
+        "M",
+        ModifiersState::CONTROL.union(ModifiersState::ALT),
+        Action::DumpMonitors,
+    ),
     Binding::new("M", ModifiersState::CONTROL, Action::ToggleMaximize),
     Binding::new("M", ModifiersState::ALT, Action::Minimize),
     // N.
@@ -1279,8 +1325,16 @@ const KEY_BINDINGS: &[Binding<&'static str>] = &[
     Binding::new("Z", ModifiersState::CONTROL, Action::ToggleCursorVisibility),
     // K.
     Binding::new("K", ModifiersState::empty(), Action::SetTheme(None)),
-    Binding::new("K", ModifiersState::META, Action::SetTheme(Some(Theme::Light))),
-    Binding::new("K", ModifiersState::CONTROL, Action::SetTheme(Some(Theme::Dark))),
+    Binding::new(
+        "K",
+        ModifiersState::META,
+        Action::SetTheme(Some(Theme::Light)),
+    ),
+    Binding::new(
+        "K",
+        ModifiersState::CONTROL,
+        Action::SetTheme(Some(Theme::Dark)),
+    ),
     #[cfg(macos_platform)]
     Binding::new("T", ModifiersState::META, Action::CreateNewTab),
     #[cfg(macos_platform)]
@@ -1292,7 +1346,19 @@ const KEY_BINDINGS: &[Binding<&'static str>] = &[
 ];
 
 const MOUSE_BINDINGS: &[Binding<MouseButton>] = &[
-    Binding::new(MouseButton::Left, ModifiersState::ALT, Action::DragResizeWindow),
-    Binding::new(MouseButton::Left, ModifiersState::CONTROL, Action::DragWindow),
-    Binding::new(MouseButton::Right, ModifiersState::CONTROL, Action::ShowWindowMenu),
+    Binding::new(
+        MouseButton::Left,
+        ModifiersState::ALT,
+        Action::DragResizeWindow,
+    ),
+    Binding::new(
+        MouseButton::Left,
+        ModifiersState::CONTROL,
+        Action::DragWindow,
+    ),
+    Binding::new(
+        MouseButton::Right,
+        ModifiersState::CONTROL,
+        Action::ShowWindowMenu,
+    ),
 ];

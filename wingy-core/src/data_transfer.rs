@@ -172,12 +172,20 @@ impl TypeHint {
             | (Self::Rtf, Self::Rtf) => true,
 
             (
-                Self::Audio { extension_hint: this_ext },
-                Self::Audio { extension_hint: other_ext },
+                Self::Audio {
+                    extension_hint: this_ext,
+                },
+                Self::Audio {
+                    extension_hint: other_ext,
+                },
             )
             | (
-                Self::Image { extension_hint: this_ext },
-                Self::Image { extension_hint: other_ext },
+                Self::Image {
+                    extension_hint: this_ext,
+                },
+                Self::Image {
+                    extension_hint: other_ext,
+                },
             ) => match (this_ext, other_ext) {
                 (Some(this_ext), Some(other_ext)) => this_ext == other_ext,
                 (None, _) | (_, None) => true,
@@ -414,7 +422,9 @@ where
     T: fmt::Debug,
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("NewDataTransferBuilder").field("state", &self.state).finish_non_exhaustive()
+        f.debug_struct("NewDataTransferBuilder")
+            .field("state", &self.state)
+            .finish_non_exhaustive()
     }
 }
 
@@ -443,7 +453,10 @@ impl<T> DataTransferSendBuilder<T> {
     /// Create a new [`DataTransferSendBuilder`], with a state value which acts as
     /// the single source of truth for the underlying data.
     pub fn new(state: T) -> Self {
-        Self { state, types: vec![] }
+        Self {
+            state,
+            types: vec![],
+        }
     }
 }
 
@@ -462,8 +475,10 @@ impl<T> DataTransferSendBuilder<T> {
         F: Fn(&T, &dyn TransferType) -> Option<O> + Send + 'static,
         O: Into<SendData>,
     {
-        self.types
-            .push((Box::new(type_), Box::new(move |state, ty| func(state, ty).map(Into::into))));
+        self.types.push((
+            Box::new(type_),
+            Box::new(move |state, ty| func(state, ty).map(Into::into)),
+        ));
         self
     }
 

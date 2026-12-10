@@ -39,8 +39,9 @@ impl PointerHandler {
             + FnMut(ModifiersState, Option<DeviceId>, bool, PhysicalPosition<f64>, PointerKind),
     {
         let window = canvas_common.window.clone();
-        self.on_cursor_leave =
-            Some(canvas_common.add_event("pointerout", move |event: PointerEvent| {
+        self.on_cursor_leave = Some(canvas_common.add_event(
+            "pointerout",
+            move |event: PointerEvent| {
                 let modifiers = event::mouse_modifiers(&event);
                 let pointer_id = event.pointer_id();
                 let device_id = mkdid(pointer_id);
@@ -48,7 +49,8 @@ impl PointerHandler {
                     event::pointer_position(&event).to_physical(super::scale_factor(&window));
                 let kind = event::pointer_kind(&event, pointer_id);
                 handler(modifiers, device_id, event.is_primary(), position, kind);
-            }));
+            },
+        ));
     }
 
     pub fn on_pointer_enter<F>(&mut self, canvas_common: &Common, mut handler: F)
@@ -57,8 +59,9 @@ impl PointerHandler {
             + FnMut(ModifiersState, Option<DeviceId>, bool, PhysicalPosition<f64>, PointerKind),
     {
         let window = canvas_common.window.clone();
-        self.on_cursor_enter =
-            Some(canvas_common.add_event("pointerover", move |event: PointerEvent| {
+        self.on_cursor_enter = Some(canvas_common.add_event(
+            "pointerover",
+            move |event: PointerEvent| {
                 let modifiers = event::mouse_modifiers(&event);
                 let pointer_id = event.pointer_id();
                 let device_id = mkdid(pointer_id);
@@ -66,7 +69,8 @@ impl PointerHandler {
                     event::pointer_position(&event).to_physical(super::scale_factor(&window));
                 let kind = event::pointer_kind(&event, pointer_id);
                 handler(modifiers, device_id, event.is_primary(), position, kind);
-            }));
+            },
+        ));
     }
 
     pub fn on_pointer_release<C>(&mut self, canvas_common: &Common, mut handler: C)
@@ -75,8 +79,9 @@ impl PointerHandler {
             + FnMut(ModifiersState, Option<DeviceId>, bool, PhysicalPosition<f64>, ButtonSource),
     {
         let window = canvas_common.window.clone();
-        self.on_pointer_release =
-            Some(canvas_common.add_event("pointerup", move |event: PointerEvent| {
+        self.on_pointer_release = Some(canvas_common.add_event(
+            "pointerup",
+            move |event: PointerEvent| {
                 let modifiers = event::mouse_modifiers(&event);
                 let pointer_id = event.pointer_id();
                 let kind = event::pointer_kind(&event, pointer_id);
@@ -86,9 +91,11 @@ impl PointerHandler {
                     PointerSource::Mouse => event::mouse_button(button),
                     PointerSource::Touch { finger_id, force } => {
                         ButtonSource::Touch { finger_id, force }
-                    },
-                    PointerSource::TabletTool { kind, data } => {
-                        ButtonSource::TabletTool { kind, button: event::tool_button(button), data }
+                    }
+                    PointerSource::TabletTool { kind, data } => ButtonSource::TabletTool {
+                        kind,
+                        button: event::tool_button(button),
+                        data,
                     },
                     _ => ButtonSource::Unknown(button),
                 };
@@ -100,7 +107,8 @@ impl PointerHandler {
                     event::pointer_position(&event).to_physical(super::scale_factor(&window)),
                     source,
                 )
-            }));
+            },
+        ));
     }
 
     pub fn on_pointer_press<C>(
@@ -114,8 +122,9 @@ impl PointerHandler {
     {
         let window = canvas_common.window.clone();
         let canvas = canvas_common.raw().clone();
-        self.on_pointer_press =
-            Some(canvas_common.add_event("pointerdown", move |event: PointerEvent| {
+        self.on_pointer_press = Some(canvas_common.add_event(
+            "pointerdown",
+            move |event: PointerEvent| {
                 if prevent_default.get() {
                     // prevent text selection
                     event.prevent_default();
@@ -138,10 +147,10 @@ impl PointerHandler {
                         let _e = canvas.set_pointer_capture(pointer_id);
 
                         event::mouse_button(button)
-                    },
+                    }
                     PointerSource::Touch { finger_id, force } => {
                         ButtonSource::Touch { finger_id, force }
-                    },
+                    }
                     PointerSource::TabletTool { kind, data } => {
                         // Error is swallowed here since the error would occur every time the
                         // mouse is clicked when the cursor is
@@ -150,8 +159,12 @@ impl PointerHandler {
                         // care if it fails.
                         let _e = canvas.set_pointer_capture(pointer_id);
 
-                        ButtonSource::TabletTool { kind, button: event::tool_button(button), data }
-                    },
+                        ButtonSource::TabletTool {
+                            kind,
+                            button: event::tool_button(button),
+                            data,
+                        }
+                    }
                     _ => ButtonSource::Unknown(button),
                 };
 
@@ -162,7 +175,8 @@ impl PointerHandler {
                     event::pointer_position(&event).to_physical(super::scale_factor(&window)),
                     source,
                 )
-            }));
+            },
+        ));
     }
 
     pub fn on_pointer_move<C, B>(
@@ -191,8 +205,9 @@ impl PointerHandler {
     {
         let window = canvas_common.window.clone();
         let canvas = canvas_common.raw().clone();
-        self.on_cursor_move =
-            Some(canvas_common.add_event("pointermove", move |event: PointerEvent| {
+        self.on_cursor_move = Some(canvas_common.add_event(
+            "pointermove",
+            move |event: PointerEvent| {
                 let pointer_id = event.pointer_id();
                 let device_id = mkdid(pointer_id);
                 let kind = event::pointer_kind(&event, pointer_id);
@@ -223,7 +238,7 @@ impl PointerHandler {
                             }
 
                             ButtonSource::Touch { finger_id, force }
-                        },
+                        }
                         PointerSource::TabletTool { kind, data } => ButtonSource::TabletTool {
                             kind,
                             button: event::tool_button(button),
@@ -258,7 +273,8 @@ impl PointerHandler {
                         )
                     }),
                 );
-            }));
+            },
+        ));
     }
 
     pub fn remove_listeners(&mut self) {

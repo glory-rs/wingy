@@ -32,7 +32,7 @@ impl TouchHandler for WingyState {
                 // Remember the serial so drag/resize requests can use it while the finger is down.
                 window.touch_down = Some((touch.seat().clone(), serial));
                 window.scale_factor()
-            },
+            }
             None => return,
         };
 
@@ -41,7 +41,7 @@ impl TouchHandler for WingyState {
             None => {
                 warn!("Received wl_touch::down without seat");
                 return;
-            },
+            }
         };
 
         // Update the state of the point.
@@ -51,7 +51,9 @@ impl TouchHandler for WingyState {
             seat_state.first_touch_id = Some(id);
         }
         let primary = seat_state.first_touch_id == Some(id);
-        seat_state.touch_map.insert(id, TouchPoint { surface, location });
+        seat_state
+            .touch_map
+            .insert(id, TouchPoint { surface, location });
 
         let position = location.to_physical(scale_factor);
         let finger_id = FingerId::from_raw(id as usize);
@@ -71,7 +73,10 @@ impl TouchHandler for WingyState {
                 primary,
                 state: ElementState::Pressed,
                 position,
-                button: ButtonSource::Touch { finger_id, force: None },
+                button: ButtonSource::Touch {
+                    finger_id,
+                    force: None,
+                },
                 is_macos_activation_click: false,
             },
             window_id,
@@ -92,7 +97,7 @@ impl TouchHandler for WingyState {
             None => {
                 warn!("Received wl_touch::up without seat");
                 return;
-            },
+            }
         };
 
         // Remove the touch point.
@@ -111,7 +116,10 @@ impl TouchHandler for WingyState {
         }
 
         let window_id = crate::make_wid(&touch_point.surface);
-        let still_touched = seat_state.touch_map.values().any(|p| p.surface == touch_point.surface);
+        let still_touched = seat_state
+            .touch_map
+            .values()
+            .any(|p| p.surface == touch_point.surface);
         let scale_factor = match self.windows.get_mut().get(&window_id) {
             Some(window) => {
                 let mut window = window.lock().unwrap();
@@ -119,7 +127,7 @@ impl TouchHandler for WingyState {
                     window.touch_down = None;
                 }
                 window.scale_factor()
-            },
+            }
             None => return,
         };
 
@@ -132,7 +140,10 @@ impl TouchHandler for WingyState {
                 primary,
                 state: ElementState::Released,
                 position,
-                button: ButtonSource::Touch { finger_id, force: None },
+                button: ButtonSource::Touch {
+                    finger_id,
+                    force: None,
+                },
                 is_macos_activation_click: false,
             },
             window_id,
@@ -162,7 +173,7 @@ impl TouchHandler for WingyState {
             None => {
                 warn!("Received wl_touch::motion without seat");
                 return;
-            },
+            }
         };
 
         // Remove the touch point.
@@ -201,7 +212,7 @@ impl TouchHandler for WingyState {
             None => {
                 warn!("Received wl_touch::cancel without seat");
                 return;
-            },
+            }
         };
 
         for (id, touch_point) in seat_state.touch_map.drain() {
@@ -211,7 +222,7 @@ impl TouchHandler for WingyState {
                     let mut window = window.lock().unwrap();
                     window.touch_down = None;
                     window.scale_factor()
-                },
+                }
                 None => return,
             };
 
@@ -265,6 +276,8 @@ pub trait TouchDataExt {
 
 impl TouchDataExt for WlTouch {
     fn seat(&self) -> &WlSeat {
-        self.data::<TouchData<()>>().expect("failed to get touch data.").seat()
+        self.data::<TouchData<()>>()
+            .expect("failed to get touch data.")
+            .seat()
     }
 }

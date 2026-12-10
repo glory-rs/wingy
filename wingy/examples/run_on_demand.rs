@@ -1,7 +1,13 @@
 #![allow(clippy::single_match)]
 
 // Limit this example to only compatible platforms.
-#[cfg(any(windows_platform, macos_platform, x11_platform, wayland_platform, orbital_platform))]
+#[cfg(any(
+    windows_platform,
+    macos_platform,
+    x11_platform,
+    wayland_platform,
+    orbital_platform
+))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use std::time::Duration;
 
@@ -65,10 +71,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 WindowEvent::CloseRequested => {
                     info!("Window {} CloseRequested", self.idx);
                     self.surface = None;
-                },
+                }
                 WindowEvent::RedrawRequested => {
                     fill::fill(surface);
-                },
+                }
                 _ => (),
             }
         }
@@ -79,7 +85,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut event_loop = EventLoop::new().unwrap();
 
     let context = Context::new(event_loop.owned_display_handle()).unwrap();
-    let mut app = App { context, idx: 1, surface: None, window_id: None };
+    let mut app = App {
+        context,
+        idx: 1,
+        surface: None,
+        window_id: None,
+    };
     event_loop.run_app_on_demand(&mut app)?;
 
     info!("Finished first loop");

@@ -8,7 +8,9 @@ impl WindowState {
     /// Whether the IME is allowed.
     #[inline]
     pub fn ime_allowed(&self) -> Option<ImeCapabilities> {
-        self.text_input_state.as_ref().map(|state| state.capabilities())
+        self.text_input_state
+            .as_ref()
+            .map(|state| state.capabilities())
     }
 
     pub(crate) fn text_input_state(&self) -> Option<&TextInputClientState> {
@@ -37,7 +39,7 @@ impl WindowState {
                     self.scale_factor(),
                 ));
                 true
-            },
+            }
             ImeRequest::Update(request_data) => {
                 let scale_factor = self.scale_factor();
                 if let Some(text_input_state) = self.text_input_state.as_mut() {
@@ -46,11 +48,11 @@ impl WindowState {
                     return Err(ImeRequestError::NotEnabled);
                 }
                 false
-            },
+            }
             ImeRequest::Disable => {
                 self.text_input_state = None;
                 true
-            },
+            }
             _ => return Err(ImeRequestError::NotSupported),
         };
 
@@ -64,7 +66,11 @@ impl WindowState {
             text_input.set_state(self.text_input_state.as_ref(), state_change);
         }
 
-        if state_change { Ok(Some(self.text_input_state.is_some())) } else { Ok(None) }
+        if state_change {
+            Ok(Some(self.text_input_state.is_some()))
+        } else {
+            Ok(None)
+        }
     }
 
     /// Register text input on the top-level.

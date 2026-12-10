@@ -136,7 +136,11 @@ impl VideoMode {
         bit_depth: Option<NonZeroU16>,
         refresh_rate_millihertz: Option<NonZeroU32>,
     ) -> Self {
-        Self { size, bit_depth, refresh_rate_millihertz }
+        Self {
+            size,
+            bit_depth,
+            refresh_rate_millihertz,
+        }
     }
 
     /// Returns the resolution of this video mode. This **must not** be used to create your
@@ -174,8 +178,12 @@ impl fmt::Display for VideoMode {
             "{}x{} {}{}",
             self.size.width,
             self.size.height,
-            self.refresh_rate_millihertz.map(|rate| format!("@ {rate} mHz ")).unwrap_or_default(),
-            self.bit_depth.map(|bit_depth| format!("({bit_depth} bpp)")).unwrap_or_default(),
+            self.refresh_rate_millihertz
+                .map(|rate| format!("@ {rate} mHz "))
+                .unwrap_or_default(),
+            self.bit_depth
+                .map(|bit_depth| format!("({bit_depth} bpp)"))
+                .unwrap_or_default(),
         )
     }
 }

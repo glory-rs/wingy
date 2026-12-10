@@ -122,7 +122,10 @@ impl WindowAttributesWayland {
     /// [Desktop Entry Spec](https://specifications.freedesktop.org/desktop-entry-spec/desktop-entry-spec-latest.html#desktop-file-id)
     #[inline]
     pub fn with_name(mut self, general: impl Into<String>, instance: impl Into<String>) -> Self {
-        self.name = Some(ApplicationName { general: general.into(), instance: instance.into() });
+        self.name = Some(ApplicationName {
+            general: general.into(),
+            instance: instance.into(),
+        });
         self
     }
 

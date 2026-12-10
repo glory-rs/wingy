@@ -8,9 +8,15 @@ use super::AtomicWaker;
 
 pub fn channel<T>() -> (Sender<T>, Receiver<T>) {
     let (sender, receiver) = mpsc::channel();
-    let shared = Arc::new(Shared { closed: AtomicBool::new(false), waker: AtomicWaker::new() });
+    let shared = Arc::new(Shared {
+        closed: AtomicBool::new(false),
+        waker: AtomicWaker::new(),
+    });
 
-    let sender = Sender { sender, shared: Arc::clone(&shared) };
+    let sender = Sender {
+        sender,
+        shared: Arc::clone(&shared),
+    };
     let receiver = Receiver { receiver, shared };
 
     (sender, receiver)
@@ -57,10 +63,10 @@ impl<T> Receiver<T> {
                         } else {
                             Poll::Pending
                         }
-                    },
+                    }
                     Err(TryRecvError::Disconnected) => Poll::Ready(Err(RecvError)),
                 }
-            },
+            }
             Err(TryRecvError::Disconnected) => Poll::Ready(Err(RecvError)),
         })
         .await

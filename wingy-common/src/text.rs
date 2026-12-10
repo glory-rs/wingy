@@ -32,7 +32,10 @@ mod tests {
     /// Apply the UTF-16 -> UTF-8 conversion to both ends of a `selectedRange {loc, len}`,
     /// mirroring what `set_marked_text` does for the emitted `Ime::Preedit` cursor range.
     fn convert(s: &str, loc: usize, len: usize) -> (usize, usize) {
-        (utf16_to_utf8_offset(s, loc), utf16_to_utf8_offset(s, loc + len))
+        (
+            utf16_to_utf8_offset(s, loc),
+            utf16_to_utf8_offset(s, loc + len),
+        )
     }
 
     #[test]
@@ -83,7 +86,11 @@ mod tests {
         for off in 0..=20 {
             let cur = utf16_to_utf8_offset(s, off);
             assert!(cur >= prev, "non-monotone at offset {off}: {cur} < {prev}");
-            assert!(cur <= s.len(), "offset {off} mapped past end: {cur} > {}", s.len());
+            assert!(
+                cur <= s.len(),
+                "offset {off} mapped past end: {cur} > {}",
+                s.len()
+            );
             prev = cur;
         }
     }
@@ -123,8 +130,17 @@ mod tests {
 
     #[test]
     fn cursor_offsets_match_decoded_utf16_prefixes() {
-        for text in ["", "ab", "あい", "éあ", "😀😀", "a😀b", "👨‍👩‍👧🇯🇵", "e\u{301}", "مرحبا"]
-        {
+        for text in [
+            "",
+            "ab",
+            "あい",
+            "éあ",
+            "😀😀",
+            "a😀b",
+            "👨‍👩‍👧🇯🇵",
+            "e\u{301}",
+            "مرحبا",
+        ] {
             let encoded: Vec<u16> = text.encode_utf16().collect();
             let mut previous = 0;
             for units in 0..=encoded.len() + 3 {

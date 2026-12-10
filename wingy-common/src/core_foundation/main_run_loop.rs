@@ -26,7 +26,10 @@ impl MainRunLoop {
     /// Get the main run loop.
     pub fn get(_mtm: MainThreadMarker) -> Self {
         let main_run_loop = CFRunLoop::main().unwrap();
-        Self { _mtm, main_run_loop }
+        Self {
+            _mtm,
+            main_run_loop,
+        }
     }
 
     /// Get a reference to the underlying [`CFRunLoop`].
@@ -123,7 +126,8 @@ impl MainRunLoop {
     pub fn add_observer(&self, observer: &MainRunLoopObserver, mode: &CFRunLoopMode) {
         // Accessing the `MainObserver`'s observer is fine here, since we're adding it to the main
         // run loop (which is on the same thread that the observer was created on).
-        self.main_run_loop.add_observer(Some(&observer.observer), Some(mode));
+        self.main_run_loop
+            .add_observer(Some(&observer.observer), Some(mode));
     }
 
     /// Remove an observer from the main run loop.
@@ -131,6 +135,7 @@ impl MainRunLoop {
     /// This is also done automatically when the [`MainRunLoopObserver`] is dropped.
     pub fn remove_observer(&self, observer: &MainRunLoopObserver, mode: &CFRunLoopMode) {
         // Same as in `add_observer`, accessing the main loop's observer is fine.
-        self.main_run_loop.add_observer(Some(&observer.observer), Some(mode));
+        self.main_run_loop
+            .add_observer(Some(&observer.observer), Some(mode));
     }
 }

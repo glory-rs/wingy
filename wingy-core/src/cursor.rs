@@ -138,7 +138,11 @@ pub enum CustomCursorSource {
     /// ## Platform-specific
     ///
     /// - **iOS / Android / Wayland / Windows / X11 / macOS / Orbital:** Unsupported
-    Url { hotspot_x: u16, hotspot_y: u16, url: String },
+    Url {
+        hotspot_x: u16,
+        hotspot_y: u16,
+        url: String,
+    },
 }
 
 impl CustomCursorSource {
@@ -179,9 +183,19 @@ pub enum BadImage {
     ByteCountNotDivisibleBy4 { byte_count: usize },
     /// Produced when the number of pixels (`rgba.len() / 4`) isn't equal to `width * height`.
     /// At least one of your arguments is incorrect.
-    DimensionsVsPixelCount { width: u16, height: u16, width_x_height: u64, pixel_count: u64 },
+    DimensionsVsPixelCount {
+        width: u16,
+        height: u16,
+        width_x_height: u64,
+        pixel_count: u64,
+    },
     /// Produced when the hotspot is outside the image bounds
-    HotspotOutOfBounds { width: u16, height: u16, hotspot_x: u16, hotspot_y: u16 },
+    HotspotOutOfBounds {
+        width: u16,
+        height: u16,
+        hotspot_x: u16,
+        hotspot_y: u16,
+    },
 }
 
 impl fmt::Display for BadImage {
@@ -197,15 +211,25 @@ impl fmt::Display for BadImage {
                 "The length of the `rgba` argument ({byte_count:?}) isn't divisible by 4, making \
                  it impossible to interpret as 32bpp RGBA pixels.",
             ),
-            BadImage::DimensionsVsPixelCount { width, height, width_x_height, pixel_count } => {
+            BadImage::DimensionsVsPixelCount {
+                width,
+                height,
+                width_x_height,
+                pixel_count,
+            } => {
                 write!(
                     f,
                     "The specified dimensions ({width:?}x{height:?}) don't match the number of \
                      pixels supplied by the `rgba` argument ({pixel_count:?}). For those \
                      dimensions, the expected pixel count is {width_x_height:?}.",
                 )
-            },
-            BadImage::HotspotOutOfBounds { width, height, hotspot_x, hotspot_y } => write!(
+            }
+            BadImage::HotspotOutOfBounds {
+                width,
+                height,
+                hotspot_x,
+                hotspot_y,
+            } => write!(
                 f,
                 "The specified hotspot ({hotspot_x:?}, {hotspot_y:?}) is outside the image bounds \
                  ({width:?}x{height:?}).",
@@ -260,7 +284,9 @@ impl CursorImage {
         }
 
         if rgba.len() % PIXEL_SIZE != 0 {
-            return Err(BadImage::ByteCountNotDivisibleBy4 { byte_count: rgba.len() });
+            return Err(BadImage::ByteCountNotDivisibleBy4 {
+                byte_count: rgba.len(),
+            });
         }
 
         let pixel_count = (rgba.len() / PIXEL_SIZE) as u64;
@@ -275,10 +301,21 @@ impl CursorImage {
         }
 
         if hotspot_x >= width || hotspot_y >= height {
-            return Err(BadImage::HotspotOutOfBounds { width, height, hotspot_x, hotspot_y });
+            return Err(BadImage::HotspotOutOfBounds {
+                width,
+                height,
+                hotspot_x,
+                hotspot_y,
+            });
         }
 
-        Ok(CursorImage { rgba, width, height, hotspot_x, hotspot_y })
+        Ok(CursorImage {
+            rgba,
+            width,
+            height,
+            hotspot_x,
+            hotspot_y,
+        })
     }
 
     pub fn buffer(&self) -> &[u8] {
@@ -350,6 +387,9 @@ mod tests {
     #[test]
     fn cursor_image_rejects_partial_pixel() {
         let result = CursorImage::from_rgba(vec![0; 2 * 2 * PIXEL_SIZE - 1], 2, 2, 0, 0);
-        assert!(matches!(result, Err(BadImage::ByteCountNotDivisibleBy4 { byte_count: 15 })));
+        assert!(matches!(
+            result,
+            Err(BadImage::ByteCountNotDivisibleBy4 { byte_count: 15 })
+        ));
     }
 }

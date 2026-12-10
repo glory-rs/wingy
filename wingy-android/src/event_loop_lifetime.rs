@@ -9,7 +9,10 @@ pub(crate) struct EventLoopLifetime;
 
 impl EventLoopLifetime {
     pub(crate) fn acquire() -> Option<Self> {
-        ACTIVE.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).ok().map(|_| Self)
+        ACTIVE
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()
+            .map(|_| Self)
     }
 }
 

@@ -118,7 +118,13 @@ impl WindowPositioner {
         gravity: WindowGravity,
         constraint_adjustment: WindowConstraintAdjustment,
     ) -> Self {
-        WindowPositioner { anchor, anchor_rect, offset, gravity, constraint_adjustment }
+        WindowPositioner {
+            anchor,
+            anchor_rect,
+            offset,
+            gravity,
+            constraint_adjustment,
+        }
     }
 }
 
@@ -1310,7 +1316,11 @@ pub trait Window: Any + Send + Sync + fmt::Debug {
     /// [japanese]: https://support.apple.com/guide/japanese-input-method/use-the-candidate-window-jpim10262/6.3/mac/12.0
     #[deprecated = "use Window::request_ime_update instead"]
     fn set_ime_cursor_area(&self, position: Position, size: Size) {
-        if self.ime_capabilities().map(|caps| caps.cursor_area()).unwrap_or(false) {
+        if self
+            .ime_capabilities()
+            .map(|caps| caps.cursor_area())
+            .unwrap_or(false)
+        {
             let _ = self.request_ime_update(ImeRequest::Update(
                 ImeRequestData::default().with_cursor_area(position, size),
             ));
@@ -1344,7 +1354,9 @@ pub trait Window: Any + Send + Sync + fmt::Debug {
         let action = if allowed {
             let position = LogicalPosition::new(0, 0);
             let size = LogicalSize::new(0, 0);
-            let ime_caps = ImeCapabilities::new().with_hint_and_purpose().with_cursor_area();
+            let ime_caps = ImeCapabilities::new()
+                .with_hint_and_purpose()
+                .with_cursor_area();
             let request_data = ImeRequestData {
                 hint_and_purpose: Some((ImeHint::NONE, ImePurpose::Normal)),
                 // WARNING: there's nothing sensible to use here by default.
@@ -1368,7 +1380,11 @@ pub trait Window: Any + Send + Sync + fmt::Debug {
     /// - **iOS / Android / Web / Windows / X11 / macOS / Orbital:** Unsupported.
     #[deprecated = "use Window::request_ime_update instead"]
     fn set_ime_purpose(&self, purpose: ImePurpose) {
-        if self.ime_capabilities().map(|caps| caps.hint_and_purpose()).unwrap_or(false) {
+        if self
+            .ime_capabilities()
+            .map(|caps| caps.hint_and_purpose())
+            .unwrap_or(false)
+        {
             let _ = self.request_ime_update(ImeRequest::Update(ImeRequestData {
                 hint_and_purpose: Some((ImeHint::NONE, purpose)),
                 ..ImeRequestData::default()
@@ -1912,10 +1928,10 @@ impl fmt::Display for ImeSurroundingTextError {
             ImeSurroundingTextError::TextTooLong => write!(f, "text exceeds maximum length"),
             ImeSurroundingTextError::CursorBadPosition => {
                 write!(f, "cursor is not at a valid text index")
-            },
+            }
             ImeSurroundingTextError::AnchorBadPosition => {
                 write!(f, "anchor is not at a valid text index")
-            },
+            }
         }
     }
 }
@@ -1985,7 +2001,11 @@ impl ImeSurroundingText {
             return Err(ImeSurroundingTextError::AnchorBadPosition);
         };
 
-        Ok(Self { text, cursor, anchor })
+        Ok(Self {
+            text,
+            cursor,
+            anchor,
+        })
     }
 
     /// Consumes the object, releasing the text string only.
@@ -2055,7 +2075,10 @@ impl ImeEnableRequest {
         if capabilities.surrounding_text() ^ request_data.surrounding_text.is_some() {
             return None;
         }
-        Some(Self { capabilities, request_data })
+        Some(Self {
+            capabilities,
+            request_data,
+        })
     }
 
     /// [`ImeCapabilities`] to enable.
@@ -2190,7 +2213,10 @@ pub struct ImeRequestData {
 impl ImeRequestData {
     /// Sets the hint and purpose of the current text input content.
     pub fn with_hint_and_purpose(self, hint: ImeHint, purpose: ImePurpose) -> Self {
-        Self { hint_and_purpose: Some((hint, purpose)), ..self }
+        Self {
+            hint_and_purpose: Some((hint, purpose)),
+            ..self
+        }
     }
 
     /// Sets the IME cursor editing area.
@@ -2235,7 +2261,10 @@ impl ImeRequestData {
     /// [chinese]: https://support.apple.com/guide/chinese-input-method/use-the-candidate-window-cim12992/104/mac/12.0
     /// [japanese]: https://support.apple.com/guide/japanese-input-method/use-the-candidate-window-jpim10262/6.3/mac/12.0
     pub fn with_cursor_area(self, position: Position, size: Size) -> Self {
-        Self { cursor_area: Some((position, size)), ..self }
+        Self {
+            cursor_area: Some((position, size)),
+            ..self
+        }
     }
 
     /// Describes the text surrounding the caret.
@@ -2244,7 +2273,10 @@ impl ImeRequestData {
     /// as well as can erase text more accurately, for example glyphs composed of multiple code
     /// points.
     pub fn with_surrounding_text(self, surrounding_text: ImeSurroundingText) -> Self {
-        Self { surrounding_text: Some(surrounding_text), ..self }
+        Self {
+            surrounding_text: Some(surrounding_text),
+            ..self
+        }
     }
 }
 
@@ -2376,7 +2408,9 @@ mod tests {
 
         assert!(
             ImeEnableRequest::new(
-                ImeCapabilities::new().with_hint_and_purpose().with_cursor_area(),
+                ImeCapabilities::new()
+                    .with_hint_and_purpose()
+                    .with_cursor_area(),
                 ImeRequestData::default()
                     .with_hint_and_purpose(ImeHint::NONE, ImePurpose::Normal)
                     .with_cursor_area(position, size)

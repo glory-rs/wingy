@@ -43,8 +43,10 @@ impl Popup {
             .ok_or(InvalidInput::new("Popup without a parent is not supported"))?;
         let parent_state = parent.state.clone();
         let monitors = state.monitors.clone();
-        let xdg_activation =
-            state.xdg_activation.as_ref().map(|activation_state| activation_state.global().clone());
+        let xdg_activation = state
+            .xdg_activation
+            .as_ref()
+            .map(|activation_state| activation_state.global().clone());
         let xdg_positioner = XdgPositioner::new(&state.xdg_shell).map_err(|e| os_error!(e))?;
 
         let WindowPositioner {
@@ -63,7 +65,10 @@ impl Popup {
         let scale_factor = parent_window_state.scale_factor();
         const BAD_SIZE_ERROR: InvalidInput =
             InvalidInput::new("Bad surface size for Popup window (missing or zero)");
-        let size = attributes.surface_size.ok_or(BAD_SIZE_ERROR)?.to_logical(scale_factor);
+        let size = attributes
+            .surface_size
+            .ok_or(BAD_SIZE_ERROR)?
+            .to_logical(scale_factor);
         if size.width == 0_i32 || size.height == 0_i32 {
             return Err(BAD_SIZE_ERROR.into());
         }
@@ -154,7 +159,9 @@ impl Popup {
         // Set blur.
         let _ = popup_state.set_blur(attributes.blur);
 
-        let WindowAttributesWayland { activation_token, .. } = *attributes
+        let WindowAttributesWayland {
+            activation_token, ..
+        } = *attributes
             .platform
             .take()
             .and_then(|p| p.cast::<WindowAttributesWayland>().ok())
@@ -243,8 +250,13 @@ impl CoreWindow for Popup {
         let mut state = self.common.state.lock().unwrap();
         let scale_factor = state.scale_factor();
 
-        if let WindowType::Popup { popup, xdg_positioner, parent_origin, positioner, .. } =
-            &mut state.window
+        if let WindowType::Popup {
+            popup,
+            xdg_positioner,
+            parent_origin,
+            positioner,
+            ..
+        } = &mut state.window
         {
             let (position, size) = new_positioner.anchor_rect;
             let mut size: LogicalSize<i32> = size.to_logical(scale_factor);
@@ -303,7 +315,11 @@ impl CoreWindow for Popup {
 
     fn outer_position(&self) -> Result<PhysicalPosition<i32>, RequestError> {
         let state = self.common.state.lock().unwrap();
-        if let WindowType::Popup { last_configure: Some(configure), .. } = &state.window {
+        if let WindowType::Popup {
+            last_configure: Some(configure),
+            ..
+        } = &state.window
+        {
             let (x, y) = configure.position;
             return Ok(LogicalPosition::new(x, y).to_physical(state.scale_factor()));
         }
@@ -313,8 +329,13 @@ impl CoreWindow for Popup {
     fn set_outer_position(&self, position: Position) {
         let mut state = self.common.state.lock().unwrap();
         let scale_factor = state.scale_factor();
-        if let WindowType::Popup { popup, xdg_positioner, positioner, parent_origin, .. } =
-            &mut state.window
+        if let WindowType::Popup {
+            popup,
+            xdg_positioner,
+            positioner,
+            parent_origin,
+            ..
+        } = &mut state.window
         {
             let size = positioner.anchor_rect.1;
             positioner.anchor_rect = (position, size);
@@ -516,8 +537,10 @@ impl CoreWindow for Popup {
 
     fn drag_resize_window(&self, _direction: ResizeDirection) -> Result<(), RequestError> {
         // Popup does not support dragging
-        Err(NotSupportedError::new("drag_resize_window is not supported for WindowType::Popup")
-            .into())
+        Err(
+            NotSupportedError::new("drag_resize_window is not supported for WindowType::Popup")
+                .into(),
+        )
     }
 
     fn show_window_menu(&self, _position: Position) {

@@ -70,7 +70,9 @@ pub(crate) fn request_fullscreen(
                 let options: FullscreenOptions = Object::new().unchecked_into();
                 options.set_screen(&monitor);
                 REJECT_HANDLER.with(|handler| {
-                    let _ = canvas.request_fullscreen_with_options(&options).catch(handler);
+                    let _ = canvas
+                        .request_fullscreen_with_options(&options)
+                        .catch(handler);
                 });
             } else {
                 error!(
@@ -78,7 +80,7 @@ pub(crate) fn request_fullscreen(
                      See `MonitorHandleExtWeb::is_detailed()`."
                 )
             }
-        },
+        }
         Fullscreen::Borderless(None) => {
             if has_fullscreen_api_support(canvas) {
                 REJECT_HANDLER.with(|handler| {
@@ -87,7 +89,7 @@ pub(crate) fn request_fullscreen(
             } else {
                 canvas.webkit_request_fullscreen();
             }
-        },
+        }
         _ => error!("This full screen mode is not supported"),
     }
 }
@@ -113,7 +115,7 @@ pub fn is_fullscreen(document: &Document, canvas: &HtmlCanvasElement) -> bool {
         Some(element) => {
             let canvas: &Element = canvas;
             canvas == &element
-        },
+        }
         None => false,
     }
 }

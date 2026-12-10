@@ -38,17 +38,41 @@ impl PasteboardType {
                 (TypeHint::UriList, NSPasteboardTypeFileURL),
                 (TypeHint::Plaintext, NSPasteboardTypeString),
                 (TypeHint::Html, NSPasteboardTypeHTML),
-                (TypeHint::Image { extension_hint: Some("png") }, NSPasteboardTypePNG),
-                (TypeHint::Image { extension_hint: Some("tiff") }, NSPasteboardTypeTIFF),
-                (TypeHint::Image { extension_hint: Some("svg") }, ns_string!("public.svg-image")),
-                (TypeHint::Audio { extension_hint: None }, NSPasteboardTypeSound),
+                (
+                    TypeHint::Image {
+                        extension_hint: Some("png"),
+                    },
+                    NSPasteboardTypePNG,
+                ),
+                (
+                    TypeHint::Image {
+                        extension_hint: Some("tiff"),
+                    },
+                    NSPasteboardTypeTIFF,
+                ),
+                (
+                    TypeHint::Image {
+                        extension_hint: Some("svg"),
+                    },
+                    ns_string!("public.svg-image"),
+                ),
+                (
+                    TypeHint::Audio {
+                        extension_hint: None,
+                    },
+                    NSPasteboardTypeSound,
+                ),
             ]
         };
 
-        hint_to_pasteboard_type.into_iter().find_map(|(haystack, inner)| {
-            (haystack.matches(&hint))
-                .then(|| Self { hint: Some(hint), inner: inner.to_string().into() })
-        })
+        hint_to_pasteboard_type
+            .into_iter()
+            .find_map(|(haystack, inner)| {
+                (haystack.matches(&hint)).then(|| Self {
+                    hint: Some(hint),
+                    inner: inner.to_string().into(),
+                })
+            })
     }
 }
 
@@ -63,10 +87,30 @@ impl From<Retained<NSPasteboardType>> for PasteboardType {
                 (NSPasteboardTypeFileURL, TypeHint::UriList),
                 (NSPasteboardTypeString, TypeHint::Plaintext),
                 (NSPasteboardTypeHTML, TypeHint::Html),
-                (NSPasteboardTypePNG, TypeHint::Image { extension_hint: Some("png") }),
-                (NSPasteboardTypeTIFF, TypeHint::Image { extension_hint: Some("tiff") }),
-                (ns_string!("public.svg-image"), TypeHint::Image { extension_hint: Some("svg") }),
-                (NSPasteboardTypeSound, TypeHint::Audio { extension_hint: None }),
+                (
+                    NSPasteboardTypePNG,
+                    TypeHint::Image {
+                        extension_hint: Some("png"),
+                    },
+                ),
+                (
+                    NSPasteboardTypeTIFF,
+                    TypeHint::Image {
+                        extension_hint: Some("tiff"),
+                    },
+                ),
+                (
+                    ns_string!("public.svg-image"),
+                    TypeHint::Image {
+                        extension_hint: Some("svg"),
+                    },
+                ),
+                (
+                    NSPasteboardTypeSound,
+                    TypeHint::Audio {
+                        extension_hint: None,
+                    },
+                ),
             ]
         };
 
@@ -74,7 +118,10 @@ impl From<Retained<NSPasteboardType>> for PasteboardType {
             .iter()
             .find_map(|(pb_type, hint)| (**pb_type == *value).then_some(hint));
 
-        Self { hint: hint.copied(), inner: value.to_string().into() }
+        Self {
+            hint: hint.copied(),
+            inner: value.to_string().into(),
+        }
     }
 }
 
@@ -154,7 +201,12 @@ impl Pasteboard {
         self.types.get_or_init(|| {
             self.try_access(|pb| {
                 pb.types()
-                    .map(|types| types.into_iter().map(PasteboardType::from).collect::<Vec<_>>())
+                    .map(|types| {
+                        types
+                            .into_iter()
+                            .map(PasteboardType::from)
+                            .collect::<Vec<_>>()
+                    })
                     .unwrap_or_default()
             })
             .unwrap_or_default()
@@ -171,7 +223,10 @@ impl Pasteboard {
     /// as a user downcasting to the platform-specific type can just access the `NSPasteboard`
     /// directly.
     pub(crate) fn with_type(&self, type_: PasteboardTypeSpec) -> PasteboardValue {
-        PasteboardValue { type_, pasteboard: self.clone() }
+        PasteboardValue {
+            type_,
+            pasteboard: self.clone(),
+        }
     }
 }
 
@@ -180,7 +235,11 @@ impl DataTransfer for Pasteboard {
         &'this self,
         func: &'_ mut dyn FnMut(&'this dyn TransferType) -> std::ops::ControlFlow<()>,
     ) {
-        let _ = self.types().iter().map(|mime| mime as &dyn TransferType).try_for_each(func);
+        let _ = self
+            .types()
+            .iter()
+            .map(|mime| mime as &dyn TransferType)
+            .try_for_each(func);
     }
 }
 
@@ -273,7 +332,7 @@ impl TypedData for PasteboardValue {
         match &self.type_ {
             PasteboardTypeSpec::PasteboardType(pasteboard_type) => {
                 pasteboard_type as &dyn TransferType
-            },
+            }
             PasteboardTypeSpec::TypeHint(type_hint) => type_hint,
         }
     }
@@ -348,7 +407,10 @@ impl TypedData for PasteboardValue {
         self.pasteboard.try_access(|pasteboard| {
             pasteboard
                 .stringForType(&NSString::from_str(
-                    &type_.pasteboard_type().ok_or(io::ErrorKind::InvalidData)?.inner,
+                    &type_
+                        .pasteboard_type()
+                        .ok_or(io::ErrorKind::InvalidData)?
+                        .inner,
                 ))
                 .map(|ns_str| ns_str.to_string())
                 .ok_or_else(|| io::ErrorKind::InvalidData.into())
@@ -369,9 +431,11 @@ pub struct Pasteboards {
 
 impl Pasteboards {
     pub fn remove_deloaded_pasteboards(&self) {
-        self.inner.borrow_mut().retain(|_, ActivePasteboard { pb, .. }| {
-            pb.get_on_main(|state| state.load().is_some())
-        });
+        self.inner
+            .borrow_mut()
+            .retain(|_, ActivePasteboard { pb, .. }| {
+                pb.get_on_main(|state| state.load().is_some())
+            });
     }
 
     /// If the data transfer exists, update the pasteboard it points to.
@@ -406,16 +470,26 @@ impl Pasteboards {
     }
 
     pub fn get(&self, id: DataTransferId) -> Option<Pasteboard> {
-        self.inner.borrow().get(&id).and_then(|ActivePasteboard { pb, .. }| {
-            pb.get_on_main(|state| {
-                Some(Pasteboard::new(id, state.load()?, MainThreadMarker::new().unwrap()))
+        self.inner
+            .borrow()
+            .get(&id)
+            .and_then(|ActivePasteboard { pb, .. }| {
+                pb.get_on_main(|state| {
+                    Some(Pasteboard::new(
+                        id,
+                        state.load()?,
+                        MainThreadMarker::new().unwrap(),
+                    ))
+                })
             })
-        })
     }
 
     /// Get the window ID that most-recently saw the provided data transfer.
     pub fn window_id(&self, id: DataTransferId) -> Option<WindowId> {
-        self.inner.borrow().get(&id).map(|active_pasteboard| active_pasteboard.window_id)
+        self.inner
+            .borrow()
+            .get(&id)
+            .map(|active_pasteboard| active_pasteboard.window_id)
     }
 }
 
@@ -444,7 +518,10 @@ impl DataTransferState {
         window_id: WindowId,
     ) {
         self.pasteboards.insert(id, pb, window_id);
-        self.drag.replace(Some(DragState { id, valid_actions: vec![] }));
+        self.drag.replace(Some(DragState {
+            id,
+            valid_actions: vec![],
+        }));
     }
 
     pub(crate) fn remove_drag(&self, id: DataTransferId) {
@@ -464,7 +541,7 @@ impl DataTransferState {
                 state.valid_actions.clear();
                 state.valid_actions.extend_from_slice(actions);
                 true
-            },
+            }
             _ => false,
         }
     }
@@ -498,7 +575,7 @@ impl DataTransferState {
                 let id = DataTransferId::from_raw(NEXT_ID.fetch_sub(1, Ordering::Relaxed));
                 self.clipboard.set(Some((change_count, id)));
                 id
-            },
+            }
         }
     }
 }

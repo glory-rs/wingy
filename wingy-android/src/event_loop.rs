@@ -38,7 +38,9 @@ static HAS_FOCUS: AtomicBool = AtomicBool::new(true);
 /// equates to an infinite timeout, not a zero timeout (so can't just use
 /// `Option::min`)
 fn min_timeout(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
-    a.map_or(b, |a_timeout| b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout))))
+    a.map_or(b, |a_timeout| {
+        b.map_or(Some(a_timeout), |b_timeout| Some(a_timeout.min(b_timeout)))
+    })
 }
 
 #[derive(Clone, Debug)]
@@ -47,7 +49,9 @@ struct SharedFlagSetter {
 }
 impl SharedFlagSetter {
     fn set(&self) -> bool {
-        self.flag.compare_exchange(false, true, Ordering::AcqRel, Ordering::Relaxed).is_ok()
+        self.flag
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Relaxed)
+            .is_ok()
     }
 }
 
@@ -62,11 +66,15 @@ struct SharedFlag {
 // was queued and be able to read and clear the state atomically)
 impl SharedFlag {
     fn new() -> Self {
-        Self { flag: Arc::new(AtomicBool::new(false)) }
+        Self {
+            flag: Arc::new(AtomicBool::new(false)),
+        }
     }
 
     fn setter(&self) -> SharedFlagSetter {
-        SharedFlagSetter { flag: self.flag.clone() }
+        SharedFlagSetter {
+            flag: self.flag.clone(),
+        }
     }
 
     fn get_and_reset(&self) -> bool {
@@ -82,13 +90,18 @@ struct RedrawRequester {
 
 impl fmt::Debug for RedrawRequester {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("RedrawRequester").field("flag", &self.flag).finish_non_exhaustive()
+        f.debug_struct("RedrawRequester")
+            .field("flag", &self.flag)
+            .finish_non_exhaustive()
     }
 }
 
 impl RedrawRequester {
     fn new(flag: &SharedFlag, waker: AndroidAppWaker) -> Self {
-        RedrawRequester { flag: flag.setter(), waker }
+        RedrawRequester {
+            flag: flag.setter(),
+            waker,
+        }
     }
 
     fn request_redraw(&self) {
@@ -124,7 +137,10 @@ pub struct PlatformSpecificEventLoopAttributes {
 
 impl Default for PlatformSpecificEventLoopAttributes {
     fn default() -> Self {
-        Self { android_app: Default::default(), ignore_volume_keys: true }
+        Self {
+            android_app: Default::default(),
+            ignore_volume_keys: true,
+        }
     }
 }
 
@@ -190,25 +206,25 @@ impl EventLoop {
             match event {
                 MainEvent::InitWindow { .. } => {
                     app.can_create_surfaces(&self.window_target);
-                },
+                }
                 MainEvent::TerminateWindow { .. } => {
                     app.destroy_surfaces(&self.window_target);
-                },
+                }
                 MainEvent::WindowResized { .. } => resized = true,
                 MainEvent::RedrawNeeded { .. } => pending_redraw = true,
                 MainEvent::ContentRectChanged { .. } => {
                     warn!("TODO: find a way to notify application of content rect change");
-                },
+                }
                 MainEvent::GainedFocus => {
                     HAS_FOCUS.store(true, Ordering::Relaxed);
                     let event = event::WindowEvent::Focused(true);
                     app.window_event(&self.window_target, GLOBAL_WINDOW, event);
-                },
+                }
                 MainEvent::LostFocus => {
                     HAS_FOCUS.store(false, Ordering::Relaxed);
                     let event = event::WindowEvent::Focused(false);
                     app.window_event(&self.window_target, GLOBAL_WINDOW, event);
-                },
+                }
                 MainEvent::ConfigChanged { .. } => {
                     let old_scale_factor = scale_factor(&self.android_app);
                     let scale_factor = scale_factor(&self.android_app);
@@ -223,43 +239,43 @@ impl EventLoop {
 
                         app.window_event(&self.window_target, GLOBAL_WINDOW, event);
                     }
-                },
+                }
                 MainEvent::LowMemory => {
                     app.memory_warning(&self.window_target);
-                },
+                }
                 MainEvent::Start => {
                     app.resumed(self.window_target());
-                },
+                }
                 MainEvent::Resume { .. } => {
                     debug!("App Resumed - is running");
                     // TODO: This is incorrect - will be solved in https://github.com/rust-windowing/winit/pull/3897
                     self.running = true;
-                },
+                }
                 MainEvent::SaveState { .. } => {
                     // XXX: how to forward this state to applications?
                     // XXX: also how do we expose state restoration to apps?
                     warn!("TODO: forward saveState notification to application");
-                },
+                }
                 MainEvent::Pause => {
                     debug!("App Paused - stopped running");
                     // TODO: This is incorrect - will be solved in https://github.com/rust-windowing/winit/pull/3897
                     self.running = false;
-                },
+                }
                 MainEvent::Stop => {
                     app.suspended(self.window_target());
-                },
+                }
                 MainEvent::Destroy => {
                     // Exit this Activity's loop so its application, windows and
                     // callbacks are dropped before a later Activity creates one.
                     self.window_target.exit();
-                },
+                }
                 MainEvent::InsetsChanged { .. } => {
                     // XXX: how to forward this state to applications?
                     warn!("TODO: handle Android InsetsChanged notification");
-                },
+                }
                 unknown => {
                     trace!("Unknown MainEvent {unknown:?} (ignored)");
-                },
+                }
             }
         } else {
             trace!("No main event to handle");
@@ -281,10 +297,15 @@ impl EventLoop {
             },
             Err(err) => {
                 tracing::warn!("Failed to get input events iterator: {err:?}");
-            },
+            }
         }
 
-        if self.window_target.event_loop_proxy.wake_up.swap(false, Ordering::Relaxed) {
+        if self
+            .window_target
+            .event_loop_proxy
+            .wake_up
+            .swap(false, Ordering::Relaxed)
+        {
             app.proxy_wake_up(&self.window_target);
         }
 
@@ -333,10 +354,17 @@ impl EventLoop {
                 let effect = self.window_target.game_ime.lock().unwrap().receive(state);
                 effect.apply(android_app);
                 self.dispatch_game_ime(app);
-            },
+            }
             #[cfg(feature = "game-activity")]
             InputEvent::TextAction(_) => {
-                if self.window_target.game_ime.lock().unwrap().capabilities.is_some() {
+                if self
+                    .window_target
+                    .game_ime
+                    .lock()
+                    .unwrap()
+                    .capabilities
+                    .is_some()
+                {
                     for state in [event::ElementState::Pressed, event::ElementState::Released] {
                         app.window_event(
                             &self.window_target,
@@ -361,7 +389,7 @@ impl EventLoop {
                         );
                     }
                 }
-            },
+            }
             InputEvent::MotionEvent(motion_event) => {
                 let device_id = Some(DeviceId::from_raw(motion_event.device_id() as i64));
                 let action = motion_event.action();
@@ -377,14 +405,17 @@ impl EventLoop {
                     ))),
                     MotionAction::Move | MotionAction::Cancel => {
                         Some(Box::new(motion_event.pointers()))
-                    },
+                    }
                     // TODO mouse events
                     _ => None,
                 };
 
                 for pointer in pointers.into_iter().flatten() {
                     let tool_type = pointer.tool_type();
-                    let position = PhysicalPosition { x: pointer.x() as _, y: pointer.y() as _ };
+                    let position = PhysicalPosition {
+                        x: pointer.x() as _,
+                        y: pointer.y() as _,
+                    };
                     trace!(
                         "Input event {device_id:?}, {action:?}, loc={position:?}, \
                          pointer={pointer:?}, tool_type={tool_type:?}"
@@ -405,7 +436,7 @@ impl EventLoop {
                                 kind: match tool_type {
                                     android_activity::input::ToolType::Finger => {
                                         event::PointerKind::Touch(finger_id)
-                                    },
+                                    }
                                     // TODO mouse events
                                     android_activity::input::ToolType::Mouse => continue,
                                     _ => event::PointerKind::Unknown,
@@ -420,7 +451,7 @@ impl EventLoop {
                                 button: match tool_type {
                                     android_activity::input::ToolType::Finger => {
                                         event::ButtonSource::Touch { finger_id, force }
-                                    },
+                                    }
                                     // TODO mouse events
                                     android_activity::input::ToolType::Mouse => continue,
                                     _ => event::ButtonSource::Unknown(0),
@@ -428,7 +459,7 @@ impl EventLoop {
                                 is_macos_activation_click: false,
                             };
                             app.window_event(&self.window_target, GLOBAL_WINDOW, event);
-                        },
+                        }
                         MotionAction::Move => {
                             let primary = self.primary_pointer == Some(finger_id);
                             let event = event::WindowEvent::PointerMoved {
@@ -438,14 +469,14 @@ impl EventLoop {
                                 source: match tool_type {
                                     android_activity::input::ToolType::Finger => {
                                         event::PointerSource::Touch { finger_id, force }
-                                    },
+                                    }
                                     // TODO mouse events
                                     android_activity::input::ToolType::Mouse => continue,
                                     _ => event::PointerSource::Unknown,
                                 },
                             };
                             app.window_event(&self.window_target, GLOBAL_WINDOW, event);
-                        },
+                        }
                         MotionAction::Up | MotionAction::PointerUp | MotionAction::Cancel => {
                             let primary = action == MotionAction::Up
                                 || (action == MotionAction::Cancel
@@ -464,7 +495,7 @@ impl EventLoop {
                                     button: match tool_type {
                                         android_activity::input::ToolType::Finger => {
                                             event::ButtonSource::Touch { finger_id, force }
-                                        },
+                                        }
                                         // TODO mouse events
                                         android_activity::input::ToolType::Mouse => continue,
                                         _ => event::ButtonSource::Unknown(0),
@@ -481,18 +512,18 @@ impl EventLoop {
                                 kind: match tool_type {
                                     android_activity::input::ToolType::Finger => {
                                         event::PointerKind::Touch(finger_id)
-                                    },
+                                    }
                                     // TODO mouse events
                                     android_activity::input::ToolType::Mouse => continue,
                                     _ => event::PointerKind::Unknown,
                                 },
                             };
                             app.window_event(&self.window_target, GLOBAL_WINDOW, event);
-                        },
+                        }
                         _ => unreachable!(),
                     }
                 }
-            },
+            }
             InputEvent::KeyEvent(key) => {
                 match key.key_code() {
                     // Flag keys related to volume as unhandled. While wingy does not have a way for
@@ -503,7 +534,7 @@ impl EventLoop {
                         if self.ignore_volume_keys =>
                     {
                         input_status = InputStatus::Unhandled
-                    },
+                    }
                     keycode => {
                         let state = match key.action() {
                             KeyAction::Down => event::ElementState::Pressed,
@@ -520,7 +551,13 @@ impl EventLoop {
                         let logical_key = keycodes::to_logical(key_char, keycode);
                         #[cfg(feature = "game-activity")]
                         if matches!(logical_key, wingy_core::keyboard::Key::Character(_))
-                            && self.window_target.game_ime.lock().unwrap().capabilities.is_some()
+                            && self
+                                .window_target
+                                .game_ime
+                                .lock()
+                                .unwrap()
+                                .capabilities
+                                .is_some()
                         {
                             return InputStatus::Handled;
                         }
@@ -546,12 +583,12 @@ impl EventLoop {
                         };
 
                         app.window_event(&self.window_target, GLOBAL_WINDOW, event);
-                    },
+                    }
                 }
-            },
+            }
             _ => {
                 warn!("Unknown android_activity input event {event:?}")
-            },
+            }
         }
 
         input_status
@@ -561,7 +598,11 @@ impl EventLoop {
     fn dispatch_game_ime<A: ApplicationHandler>(&mut self, app: &mut A) {
         let events = self.window_target.game_ime.lock().unwrap().drain();
         for event in events {
-            app.window_event(&self.window_target, GLOBAL_WINDOW, event::WindowEvent::Ime(event));
+            app.window_event(
+                &self.window_target,
+                GLOBAL_WINDOW,
+                event::WindowEvent::Ime(event),
+            );
         }
     }
 
@@ -574,13 +615,13 @@ impl EventLoop {
             match self.pump_app_events(None, &mut app) {
                 PumpStatus::Exit(0) => {
                     break Ok(());
-                },
+                }
                 PumpStatus::Exit(code) => {
                     break Err(EventLoopError::ExitFailure(code));
-                },
+                }
                 _ => {
                     continue;
-                },
+                }
             }
         }
     }
@@ -628,7 +669,11 @@ impl EventLoop {
 
         timeout = if self.running
             && (self.pending_redraw
-                || self.window_target.event_loop_proxy.wake_up.load(Ordering::Relaxed))
+                || self
+                    .window_target
+                    .event_loop_proxy
+                    .wake_up
+                    .load(Ordering::Relaxed))
         {
             // If we already have work to do then we don't want to block on the next poll
             Some(Duration::ZERO)
@@ -638,7 +683,7 @@ impl EventLoop {
                 ControlFlow::Poll => Some(Duration::ZERO),
                 ControlFlow::WaitUntil(wait_deadline) => {
                     Some(wait_deadline.saturating_duration_since(start))
-                },
+                }
             };
 
             min_timeout(control_flow_timeout, timeout)
@@ -661,30 +706,43 @@ impl EventLoop {
                     self.pending_redraw |= self.redraw_flag.get_and_reset();
                     if !self.running
                         || (!self.pending_redraw
-                            && !self.window_target.event_loop_proxy.wake_up.load(Ordering::Relaxed))
+                            && !self
+                                .window_target
+                                .event_loop_proxy
+                                .wake_up
+                                .load(Ordering::Relaxed))
                     {
                         return;
                     }
-                },
-                android_activity::PollEvent::Timeout => {},
+                }
+                android_activity::PollEvent::Timeout => {}
                 android_activity::PollEvent::Main(event) => {
                     main_event = Some(event);
-                },
+                }
                 unknown_event => {
                     warn!("Unknown poll event {unknown_event:?} (ignored)");
-                },
+                }
             }
 
             self.cause = match self.control_flow() {
                 ControlFlow::Poll => StartCause::Poll,
-                ControlFlow::Wait => StartCause::WaitCancelled { start, requested_resume: None },
+                ControlFlow::Wait => StartCause::WaitCancelled {
+                    start,
+                    requested_resume: None,
+                },
                 ControlFlow::WaitUntil(deadline) => {
                     if Instant::now() < deadline {
-                        StartCause::WaitCancelled { start, requested_resume: Some(deadline) }
+                        StartCause::WaitCancelled {
+                            start,
+                            requested_resume: Some(deadline),
+                        }
                     } else {
-                        StartCause::ResumeTimeReached { start, requested_resume: deadline }
+                        StartCause::ResumeTimeReached {
+                            start,
+                            requested_resume: deadline,
+                        }
                     }
-                },
+                }
             };
 
             self.single_iteration(main_event, app);
@@ -742,13 +800,18 @@ pub struct EventLoopProxy {
 
 impl fmt::Debug for EventLoopProxy {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("EventLoopProxy").field("wake_up", &self.wake_up).finish_non_exhaustive()
+        f.debug_struct("EventLoopProxy")
+            .field("wake_up", &self.wake_up)
+            .finish_non_exhaustive()
     }
 }
 
 impl EventLoopProxy {
     fn new(waker: AndroidAppWaker) -> Self {
-        Self { wake_up: AtomicBool::new(false), waker }
+        Self {
+            wake_up: AtomicBool::new(false),
+            waker,
+        }
     }
 }
 
@@ -913,7 +976,9 @@ impl Window {
     }
 
     fn raw_display_handle_rwh_06(&self) -> Result<rwh_06::RawDisplayHandle, rwh_06::HandleError> {
-        Ok(rwh_06::RawDisplayHandle::Android(rwh_06::AndroidDisplayHandle::new()))
+        Ok(rwh_06::RawDisplayHandle::Android(
+            rwh_06::AndroidDisplayHandle::new(),
+        ))
     }
 }
 
@@ -1074,16 +1139,16 @@ impl CoreWindow for Window {
                     }
                     *current_caps = Some(capabilities);
                     self.app.show_soft_input(true);
-                },
+                }
                 ImeRequest::Update(_) => {
                     if current_caps.is_none() {
                         return Err(ImeRequestError::NotEnabled);
                     }
-                },
+                }
                 ImeRequest::Disable => {
                     *current_caps = None;
                     self.app.hide_soft_input(true);
-                },
+                }
                 _ => return Err(ImeRequestError::NotSupported),
             }
 
@@ -1167,5 +1232,8 @@ fn screen_size(app: &AndroidApp) -> PhysicalSize<u32> {
 }
 
 fn scale_factor(app: &AndroidApp) -> f64 {
-    app.config().density().map(|dpi| dpi as f64 / 160.0).unwrap_or(1.0)
+    app.config()
+        .density()
+        .map(|dpi| dpi as f64 / 160.0)
+        .unwrap_or(1.0)
 }

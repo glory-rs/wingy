@@ -31,7 +31,8 @@ impl ViewporterState {
         surface: &WlSurface,
         queue_handle: &QueueHandle<WingyState>,
     ) -> WpViewport {
-        self.viewporter.get_viewport(surface, queue_handle, GlobalData)
+        self.viewporter
+            .get_viewport(surface, queue_handle, GlobalData)
     }
 }
 

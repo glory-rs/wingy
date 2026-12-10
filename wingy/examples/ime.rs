@@ -74,7 +74,9 @@ impl ApplicationHandler for App {
         #[cfg(web_platform)]
         let window_attributes = WindowAttributes::default()
             .with_platform_attributes(Box::new(WindowAttributesWeb::default().with_append(true)));
-        let window = event_loop.create_window(window_attributes).expect("failed creating window");
+        let window = event_loop
+            .create_window(window_attributes)
+            .expect("failed creating window");
 
         let context =
             Context::new(event_loop.owned_display_handle()).expect("failed creating context");
@@ -102,12 +104,15 @@ impl ApplicationHandler for App {
                 info!("Close was requested; stopping");
                 self.surface = None;
                 event_loop.exit();
-            },
+            }
             WindowEvent::SurfaceResized(surface_size) => {
-                let surface = self.surface.as_mut().expect("resize event without a surface");
+                let surface = self
+                    .surface
+                    .as_mut()
+                    .expect("resize event without a surface");
                 fill::resize(surface, surface_size);
                 surface.window().request_redraw();
-            },
+            }
             WindowEvent::RedrawRequested => {
                 // Redraw the application.
                 //
@@ -115,7 +120,10 @@ impl ApplicationHandler for App {
                 // this event rather than in AboutToWait, since rendering in here allows
                 // the program to gracefully handle redraws requested by the OS.
 
-                let surface = self.surface.as_mut().expect("redraw event without a surface");
+                let surface = self
+                    .surface
+                    .as_mut()
+                    .expect("redraw event without a surface");
 
                 // Notify that you're about to draw.
                 surface.window().pre_present_notify();
@@ -125,22 +133,26 @@ impl ApplicationHandler for App {
 
                 // For contiguous redraw loop you can request a redraw from here.
                 // window.request_redraw();
-            },
+            }
             WindowEvent::Ime(event) => {
                 self.handle_ime_event(event);
-            },
+            }
             WindowEvent::ModifiersChanged(modifiers) => {
                 self.modifiers = modifiers.state();
                 info!("Modifiers changed to {:?}", self.modifiers);
-            },
-            WindowEvent::KeyboardInput { event, is_synthetic: false, .. } => {
+            }
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic: false,
+                ..
+            } => {
                 let mods = self.modifiers;
 
                 // Dispatch actions only on press.
                 if event.state.is_pressed() {
                     self.handle_key_pressed(event, mods);
                 }
-            },
+            }
             _ => (),
         }
     }
@@ -171,7 +183,7 @@ impl App {
                         .unwrap();
                 }
                 info!("text input purpose now {:?}", self.input_state.purpose);
-            },
+            }
             Key::Character("h") if mods == ModifiersState::CONTROL => {
                 let bump = |hint: ImeHint| {
                     if hint.is_all() {
@@ -195,11 +207,11 @@ impl App {
                         .unwrap();
                 }
                 info!("text input IME hint now {:?}", self.input_state.hint);
-            },
+            }
             Key::Named(NamedKey::Backspace) => {
                 self.input_state.pop();
                 self.print_input_state();
-            },
+            }
             _ => {
                 if let Some(text) = event.text {
                     self.input_state.append_text(&text);
@@ -210,7 +222,7 @@ impl App {
                     }
                     self.print_input_state();
                 }
-            },
+            }
         }
     }
 
@@ -222,10 +234,16 @@ impl App {
             Ime::Commit(text) => {
                 self.input_state.append_text(&text);
                 let request_data = self.get_ime_update();
-                surface.window().request_ime_update(ImeRequest::Update(request_data)).unwrap();
+                surface
+                    .window()
+                    .request_ime_update(ImeRequest::Update(request_data))
+                    .unwrap();
                 self.print_input_state();
-            },
-            Ime::DeleteSurrounding { before_bytes, after_bytes } => {
+            }
+            Ime::DeleteSurrounding {
+                before_bytes,
+                after_bytes,
+            } => {
                 let (text, cursor) = &self.input_state.text_and_cursor();
 
                 // To anyone copying this, keep in mind that this doesn't take text
@@ -246,7 +264,7 @@ impl App {
                 } else {
                     error!("Buggy IME tried to delete with indices not on char boundary.");
                 }
-            },
+            }
             Ime::Disabled => info!("IME disabled for Window={:?}", surface.window().id()),
         }
     }
@@ -263,9 +281,13 @@ impl App {
                 self.get_ime_update(),
             )
             .unwrap();
-            self.window().request_ime_update(ImeRequest::Enable(enable_request)).unwrap();
+            self.window()
+                .request_ime_update(ImeRequest::Enable(enable_request))
+                .unwrap();
         } else {
-            self.window().request_ime_update(ImeRequest::Disable).expect("disable can not fail");
+            self.window()
+                .request_ime_update(ImeRequest::Disable)
+                .expect("disable can not fail");
         };
 
         self.input_state.ime_enabled = enable;
@@ -279,15 +301,23 @@ impl App {
         // A rudimentary text field emulation: the caret moves right by a constant amount for each
         // code point.
 
-        let text_before_caret = if text.is_char_boundary(cursor) { &text[..cursor] } else { "" };
+        let text_before_caret = if text.is_char_boundary(cursor) {
+            &text[..cursor]
+        } else {
+            ""
+        };
         let chars_before_caret = text_before_caret.chars().count();
-        let cursor_pos = LogicalPosition::<u32> { x: 10 * chars_before_caret as u32, y: 0 };
+        let cursor_pos = LogicalPosition::<u32> {
+            x: 10 * chars_before_caret as u32,
+            y: 0,
+        };
 
         // Limit text field size
         const MAX_BYTES: usize = ImeSurroundingText::MAX_TEXT_BYTES;
         let minimal_offset = cursor / MAX_BYTES * MAX_BYTES;
-        let first_char_boundary =
-            (minimal_offset..cursor).find(|off| text.is_char_boundary(*off)).unwrap_or(cursor);
+        let first_char_boundary = (minimal_offset..cursor)
+            .find(|off| text.is_char_boundary(*off))
+            .unwrap_or(cursor);
         let last_char_boundary = (cursor..(first_char_boundary + MAX_BYTES))
             .rev()
             .find(|off| text.is_char_boundary(*off))
@@ -324,12 +354,17 @@ fn preedit_with_cursor(text: &str, cursor: usize, anchor: usize) -> String {
 
 fn preedit_with_cursor_checked(text: &str, cursor: usize, anchor: usize) -> Result<String, &str> {
     let first = cmp::min(cursor, anchor);
-    let before = text.get(0..first).ok_or("first segment ends not on char boundary")?;
+    let before = text
+        .get(0..first)
+        .ok_or("first segment ends not on char boundary")?;
     let second = cmp::max(cursor, anchor);
     let mid = if second == first {
         None
     } else {
-        Some(text.get(first..second).ok_or("second segment ends not on char boundary")?)
+        Some(
+            text.get(first..second)
+                .ok_or("second segment ends not on char boundary")?,
+        )
     };
     let end = text.get(second..).unwrap();
     Ok(match (first == cursor, before, mid, end) {

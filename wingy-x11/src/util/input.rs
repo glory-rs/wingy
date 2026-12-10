@@ -22,7 +22,10 @@ impl XConnection {
         self.xcb_connection()
             .xinput_xi_select_events(
                 window,
-                &[xinput::EventMask { deviceid: device_id, mask: vec![mask] }],
+                &[xinput::EventMask {
+                    deviceid: device_id,
+                    mask: vec![mask],
+                }],
             )
             .map_err(Into::into)
     }

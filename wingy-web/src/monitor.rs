@@ -41,8 +41,15 @@ pub struct MonitorHandle {
 
 impl MonitorHandle {
     fn new(main_thread: MainThreadMarker, inner: Inner) -> Self {
-        let id = if let Screen::Detailed { id, .. } = inner.screen { Some(id) } else { None };
-        Self { id, inner: Dispatcher::new(main_thread, inner).0 }
+        let id = if let Screen::Detailed { id, .. } = inner.screen {
+            Some(id)
+        } else {
+            None
+        };
+        Self {
+            id,
+            inner: Dispatcher::new(main_thread, inner).0,
+        }
     }
 
     pub fn orientation(&self) -> OrientationData {
@@ -62,13 +69,22 @@ impl MonitorHandle {
                 return OrientationLockFuture::Ready(Some(Err(OrientationLockError::Unsupported)));
             }
 
-            let future =
-                JsFuture::from(inner.orientation_raw().lock(orientation_lock.to_js()).unwrap());
+            let future = JsFuture::from(
+                inner
+                    .orientation_raw()
+                    .lock(orientation_lock.to_js())
+                    .unwrap(),
+            );
             let notifier = Notifier::new();
             let notified = notifier.notified();
 
             wasm_bindgen_futures::spawn_local(async move {
-                notifier.notify(future.await.map(|_| ()).map_err(OrientationLockError::from_js));
+                notifier.notify(
+                    future
+                        .await
+                        .map(|_| ())
+                        .map_err(OrientationLockError::from_js),
+                );
             });
 
             OrientationLockFuture::Future(notified)
@@ -88,7 +104,10 @@ impl MonitorHandle {
                 return Err(OrientationLockError::Unsupported);
             }
 
-            inner.orientation_raw().unlock().map_err(OrientationLockError::from_js)
+            inner
+                .orientation_raw()
+                .unlock()
+                .map_err(OrientationLockError::from_js)
         })
     }
 
@@ -219,9 +238,11 @@ impl Future for OrientationLockFuture {
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         match self.get_mut() {
             Self::Future(notified) => Pin::new(notified).poll(cx).map(Option::unwrap),
-            Self::Ready(result) => {
-                Poll::Ready(result.take().expect("`OrientationLockFuture` polled after completion"))
-            },
+            Self::Ready(result) => Poll::Ready(
+                result
+                    .take()
+                    .expect("`OrientationLockFuture` polled after completion"),
+            ),
         }
     }
 }
@@ -232,21 +253,25 @@ impl OrientationLock {
             OrientationLock::Any => OrientationLockType::Any,
             OrientationLock::Natural => OrientationLockType::Natural,
             OrientationLock::Landscape { flipped: None } => OrientationLockType::Landscape,
-            OrientationLock::Landscape { flipped: Some(flipped) } => {
+            OrientationLock::Landscape {
+                flipped: Some(flipped),
+            } => {
                 if flipped {
                     OrientationLockType::LandscapeSecondary
                 } else {
                     OrientationLockType::LandscapePrimary
                 }
-            },
+            }
             OrientationLock::Portrait { flipped: None } => OrientationLockType::Portrait,
-            OrientationLock::Portrait { flipped: Some(flipped) } => {
+            OrientationLock::Portrait {
+                flipped: Some(flipped),
+            } => {
                 if flipped {
                     OrientationLockType::PortraitSecondary
                 } else {
                     OrientationLockType::PortraitPrimary
                 }
-            },
+            }
         }
     }
 }
@@ -273,7 +298,12 @@ struct Inner {
 
 impl Inner {
     fn new(window: WindowExt, engine: Option<Engine>, screen: Screen) -> Self {
-        Self { window, engine, screen, orientation: OnceCell::new() }
+        Self {
+            window,
+            engine,
+            screen,
+            orientation: OnceCell::new(),
+        }
     }
 
     fn scale_factor(&self) -> f64 {
@@ -292,11 +322,16 @@ impl Inner {
     }
 
     fn name(&self) -> Option<String> {
-        if let Screen::Detailed { screen, .. } = &self.screen { Some(screen.label()) } else { None }
+        if let Screen::Detailed { screen, .. } = &self.screen {
+            Some(screen.label())
+        } else {
+            None
+        }
     }
 
     fn orientation_raw(&self) -> &ScreenOrientationExt {
-        self.orientation.get_or_init(|| self.screen.orientation().unchecked_into())
+        self.orientation
+            .get_or_init(|| self.screen.orientation().unchecked_into())
     }
 
     fn orientation(&self) -> OrientationData {
@@ -308,26 +343,45 @@ impl Inner {
             OrientationType::LandscapePrimary => OrientationData {
                 orientation: Orientation::Landscape,
                 flipped: false,
-                natural: if angle == 0 { Orientation::Landscape } else { Orientation::Portrait },
+                natural: if angle == 0 {
+                    Orientation::Landscape
+                } else {
+                    Orientation::Portrait
+                },
             },
             OrientationType::LandscapeSecondary => OrientationData {
                 orientation: Orientation::Landscape,
                 flipped: true,
-                natural: if angle == 180 { Orientation::Landscape } else { Orientation::Portrait },
+                natural: if angle == 180 {
+                    Orientation::Landscape
+                } else {
+                    Orientation::Portrait
+                },
             },
             OrientationType::PortraitPrimary => OrientationData {
                 orientation: Orientation::Portrait,
                 flipped: false,
-                natural: if angle == 0 { Orientation::Portrait } else { Orientation::Landscape },
+                natural: if angle == 0 {
+                    Orientation::Portrait
+                } else {
+                    Orientation::Landscape
+                },
             },
             OrientationType::PortraitSecondary => OrientationData {
                 orientation: Orientation::Portrait,
                 flipped: true,
-                natural: if angle == 180 { Orientation::Portrait } else { Orientation::Landscape },
+                natural: if angle == 180 {
+                    Orientation::Portrait
+                } else {
+                    Orientation::Landscape
+                },
             },
             _ => {
-                unreachable!("found unrecognized orientation: {}", orientation.type_string())
-            },
+                unreachable!(
+                    "found unrecognized orientation: {}",
+                    orientation.type_string()
+                )
+            }
         }
     }
 
@@ -374,7 +428,9 @@ impl Drop for Inner {
                         unreachable!("found a `ScreenDetailed` without being in `State::Detailed`")
                     };
 
-                    detailed.screens.retain(|(id_internal, _)| *id_internal != *id)
+                    detailed
+                        .screens
+                        .retain(|(id_internal, _)| *id_internal != *id)
                 }
             }
         }
@@ -383,7 +439,11 @@ impl Drop for Inner {
 
 enum Screen {
     Screen(ScreenExt),
-    Detailed { runner: WeakShared, id: u64, screen: Rc<ScreenDetailed> },
+    Detailed {
+        runner: WeakShared,
+        id: u64,
+        screen: Rc<ScreenDetailed>,
+    },
 }
 
 impl Deref for Screen {
@@ -409,7 +469,10 @@ pub struct MonitorHandler {
 enum State {
     Unsupported,
     Initialize(Notified<Result<(), MonitorPermissionError>>),
-    Permission { permission: PermissionStatusExt, _handle: EventListenerHandle<dyn Fn()> },
+    Permission {
+        permission: PermissionStatusExt,
+        _handle: EventListenerHandle<dyn Fn()>,
+    },
     Upgrade(Notified<Result<(), MonitorPermissionError>>),
     Detailed(Detailed),
 }
@@ -431,10 +494,15 @@ impl Detailed {
     ) -> MonitorHandle {
         // Before creating a new entry, see if we have an ID for this screen already.
         let found_screen = self.screens.iter().find_map(|(id, internal_screen)| {
-            let internal_screen =
-                internal_screen.upgrade().expect("dropped `MonitorHandle` without cleaning up");
+            let internal_screen = internal_screen
+                .upgrade()
+                .expect("dropped `MonitorHandle` without cleaning up");
 
-            if *internal_screen == screen { Some((*id, internal_screen)) } else { None }
+            if *internal_screen == screen {
+                Some((*id, internal_screen))
+            } else {
+                None
+            }
         });
         let (id, screen) = if let Some((id, screen)) = found_screen {
             (id, screen)
@@ -507,15 +575,15 @@ impl MonitorHandler {
                         };
                         notifier.notify(Ok(()));
                         Some(details)
-                    },
+                    }
                     PermissionState::Denied => {
                         notifier.notify(Err(MonitorPermissionError::Denied));
                         None
-                    },
+                    }
                     PermissionState::Prompt => {
                         notifier.notify(Err(MonitorPermissionError::Prompt));
                         None
-                    },
+                    }
                     _ => {
                         error!(
                             "encountered unknown permission state: {}",
@@ -523,7 +591,7 @@ impl MonitorHandler {
                         );
                         notifier.notify(Err(MonitorPermissionError::Denied));
                         None
-                    },
+                    }
                 };
 
                 // Notifying `Future`s is not dependent on the lifetime of the runner,
@@ -536,8 +604,10 @@ impl MonitorHandler {
                         // permission granting.
                         let handle =
                             Self::setup_listener(runner.weak(), window, permission.clone());
-                        *runner.monitor().state.borrow_mut() =
-                            State::Permission { permission, _handle: handle };
+                        *runner.monitor().state.borrow_mut() = State::Permission {
+                            permission,
+                            _handle: handle,
+                        };
                     };
 
                     runner.start_delayed();
@@ -549,7 +619,14 @@ impl MonitorHandler {
             State::Unsupported
         };
 
-        Self { runner, state: RefCell::new(state), main_thread, window, engine, screen }
+        Self {
+            runner,
+            state: RefCell::new(state),
+            main_thread,
+            window,
+            engine,
+            screen,
+        }
     }
 
     /// Listens to external permission changes and elevates [`MonitorHandle`] automatically.
@@ -589,8 +666,11 @@ impl MonitorHandler {
 
     /// Elevate [`MonitorHandler`] to [`ScreenDetails`].
     fn upgrade(&self, details: ScreenDetails) {
-        *self.state.borrow_mut() =
-            State::Detailed(Detailed { details, id_counter: 0, screens: Vec::new() });
+        *self.state.borrow_mut() = State::Detailed(Detailed {
+            details,
+            id_counter: 0,
+            screens: Vec::new(),
+        });
     }
 
     pub fn is_extended(&self) -> Option<bool> {
@@ -617,7 +697,11 @@ impl MonitorHandler {
         } else {
             MonitorHandle::new(
                 self.main_thread,
-                Inner::new(self.window.clone(), self.engine, Screen::Screen(self.screen.clone())),
+                Inner::new(
+                    self.window.clone(),
+                    self.engine,
+                    Screen::Screen(self.screen.clone()),
+                ),
             )
         }
     }
@@ -657,7 +741,7 @@ impl MonitorHandler {
                 return MonitorPermissionFuture::Ready(Some(Err(
                     MonitorPermissionError::Unsupported,
                 )));
-            },
+            }
             // If we are currently initializing, wait for initialization to finish before we do our
             // thing.
             State::Initialize(notified) => {
@@ -669,7 +753,7 @@ impl MonitorHandler {
                     .0,
                     notified: notified.clone(),
                 };
-            },
+            }
             // If we finished initialization we at least possess `PermissionStatus`.
             State::Permission { permission, .. } => permission,
             // A request is already in progress. Use that!
@@ -681,12 +765,15 @@ impl MonitorHandler {
             PermissionState::Granted | PermissionState::Prompt => (),
             PermissionState::Denied => {
                 return MonitorPermissionFuture::Ready(Some(Err(MonitorPermissionError::Denied)));
-            },
+            }
             _ => {
-                error!("encountered unknown permission state: {}", permission.state_string());
+                error!(
+                    "encountered unknown permission state: {}",
+                    permission.state_string()
+                );
 
                 return MonitorPermissionFuture::Ready(Some(Err(MonitorPermissionError::Denied)));
-            },
+            }
         }
 
         drop(state);
@@ -706,7 +793,7 @@ impl MonitorHandler {
         match self.state.borrow().deref() {
             State::Unsupported | State::Permission { .. } | State::Upgrade(_) => {
                 HasMonitorPermissionFuture::Ready(Some(false))
-            },
+            }
             State::Initialize(notified) => HasMonitorPermissionFuture::Future(notified.clone()),
             State::Detailed { .. } => HasMonitorPermissionFuture::Ready(Some(true)),
         }
@@ -717,7 +804,7 @@ impl MonitorHandler {
             State::Unsupported | State::Permission { .. } | State::Upgrade(_) => false,
             State::Initialize(_) => {
                 unreachable!("called `has_detailed_monitor_permission()` while initializing")
-            },
+            }
             State::Detailed { .. } => true,
         }
     }
@@ -768,7 +855,7 @@ impl MonitorPermissionFuture {
                     if let Some(runner) = runner.upgrade() {
                         runner.monitor().upgrade(details.unchecked_into());
                     }
-                },
+                }
                 Err(error) => unreachable_error(
                     &error,
                     "getting screen details failed even though permission was granted",
@@ -790,19 +877,21 @@ impl Future for MonitorPermissionFuture {
                     match error {
                         MonitorPermissionError::Denied | MonitorPermissionError::Unsupported => {
                             Poll::Ready(Err(error))
-                        },
+                        }
                         MonitorPermissionError::Prompt => {
                             this.upgrade();
                             Poll::Pending
-                        },
+                        }
                     }
                 } else {
                     Poll::Ready(Ok(()))
                 }
-            },
+            }
             Self::Upgrade(notified) => Pin::new(notified).poll(cx).map(Option::unwrap),
             Self::Ready(result) => Poll::Ready(
-                result.take().expect("`MonitorPermissionFuture` polled after completion"),
+                result
+                    .take()
+                    .expect("`MonitorPermissionFuture` polled after completion"),
             ),
         }
     }
@@ -819,11 +908,14 @@ impl Future for HasMonitorPermissionFuture {
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         match self.get_mut() {
-            Self::Future(notified) => {
-                Pin::new(notified).poll(cx).map(Option::unwrap).map(|result| result.is_ok())
-            },
+            Self::Future(notified) => Pin::new(notified)
+                .poll(cx)
+                .map(Option::unwrap)
+                .map(|result| result.is_ok()),
             Self::Ready(result) => Poll::Ready(
-                result.take().expect("`MonitorPermissionFuture` polled after completion"),
+                result
+                    .take()
+                    .expect("`MonitorPermissionFuture` polled after completion"),
             ),
         }
     }

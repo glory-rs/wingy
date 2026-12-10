@@ -72,7 +72,11 @@ impl ActiveEventLoop {
 
     fn clipboard_by_id(&self, id: DataTransferId) -> Option<Pasteboard> {
         let pb = Pasteboard::new(id, NSPasteboard::generalPasteboard(), self.mtm);
-        (self.app_state.data_transfer().clipboard_transfer_id(pb.change_count()) == id)
+        (self
+            .app_state
+            .data_transfer()
+            .clipboard_transfer_id(pb.change_count())
+            == id)
             .then_some(pb)
     }
 }
@@ -116,7 +120,9 @@ impl RootActiveEventLoop for ActiveEventLoop {
 
         // Dark appearance was introduced in macOS 10.14
         if available!(macos = 10.14) {
-            Some(super::window_delegate::appearance_to_theme(&app.effectiveAppearance()))
+            Some(super::window_delegate::appearance_to_theme(
+                &app.effectiveAppearance(),
+            ))
         } else {
             Some(Theme::Light)
         }
@@ -158,13 +164,17 @@ impl RootActiveEventLoop for ActiveEventLoop {
                     return Err(TransferError::Failed);
                 };
                 (pb, window_id)
-            },
+            }
             None => {
-                let pb = self.clipboard_by_id(id).ok_or(TransferError::UnknownTransfer(id))?;
-                let window_id =
-                    self.app_state.clipboard_window(self.mtm).ok_or(TransferError::Failed)?;
+                let pb = self
+                    .clipboard_by_id(id)
+                    .ok_or(TransferError::UnknownTransfer(id))?;
+                let window_id = self
+                    .app_state
+                    .clipboard_window(self.mtm)
+                    .ok_or(TransferError::Failed)?;
                 (pb, window_id)
-            },
+            }
         };
 
         let type_ = match type_.cast_ref::<PasteboardType>() {
@@ -174,11 +184,13 @@ impl RootActiveEventLoop for ActiveEventLoop {
                 pb.types()
                     .iter()
                     .find(|advertised| {
-                        advertised.hint().is_some_and(|haystack| haystack.matches(&hint))
+                        advertised
+                            .hint()
+                            .is_some_and(|haystack| haystack.matches(&hint))
                     })
                     .cloned()
                     .ok_or(TransferError::Failed)?
-            },
+            }
         };
 
         let serial = AsyncRequestSerial::get();
@@ -186,13 +198,18 @@ impl RootActiveEventLoop for ActiveEventLoop {
         let data: Arc<dyn TypedData> =
             Arc::new(pb.with_type(PasteboardTypeSpec::PasteboardType(type_)));
 
-        self.app_state.maybe_queue_with_handler(move |app, event_loop| {
-            app.window_event(
-                event_loop,
-                window_id,
-                WindowEvent::DataTransferReceived { id, serial, value: data },
-            );
-        });
+        self.app_state
+            .maybe_queue_with_handler(move |app, event_loop| {
+                app.window_event(
+                    event_loop,
+                    window_id,
+                    WindowEvent::DataTransferReceived {
+                        id,
+                        serial,
+                        value: data,
+                    },
+                );
+            });
 
         Ok(serial)
     }
@@ -202,7 +219,9 @@ impl RootActiveEventLoop for ActiveEventLoop {
             return Ok(Box::new(pb));
         }
 
-        let pb = self.clipboard_by_id(id).ok_or(TransferError::UnknownTransfer(id))?;
+        let pb = self
+            .clipboard_by_id(id)
+            .ok_or(TransferError::UnknownTransfer(id))?;
 
         Ok(Box::new(pb))
     }
@@ -213,7 +232,11 @@ impl RootActiveEventLoop for ActiveEventLoop {
             return Ok(None);
         }
 
-        Ok(Some(self.app_state.data_transfer().clipboard_transfer_id(pb.changeCount())))
+        Ok(Some(
+            self.app_state
+                .data_transfer()
+                .clipboard_transfer_id(pb.changeCount()),
+        ))
     }
 
     fn set_clipboard(&self, send_data: Box<dyn DataTransferSend>) -> Result<(), TransferError> {
@@ -228,7 +251,9 @@ impl RootActiveEventLoop for ActiveEventLoop {
         let first_uri = uris.next();
 
         let mut objects: Vec<Retained<ProtocolObject<dyn NSPasteboardWriting>>> =
-            vec![ProtocolObject::from_retained(PasteboardWriter::new(send_data, first_uri))];
+            vec![ProtocolObject::from_retained(PasteboardWriter::new(
+                send_data, first_uri,
+            ))];
 
         for uri in uris {
             let item = NSPasteboardItem::new();
@@ -252,7 +277,11 @@ impl RootActiveEventLoop for ActiveEventLoop {
         id: DataTransferId,
         actions: &[DndAction],
     ) -> Result<(), TransferError> {
-        if self.app_state.data_transfer().set_valid_dnd_actions(id, actions) {
+        if self
+            .app_state
+            .data_transfer()
+            .set_valid_dnd_actions(id, actions)
+        {
             Ok(())
         } else {
             Err(TransferError::UnknownTransfer(id))
@@ -270,8 +299,10 @@ impl RootActiveEventLoop for ActiveEventLoop {
 
         self.app_state
             .with_window_delegate_on_main(source, move |delegate| {
-                let (dragging_rect_offset_x, dragging_rect_offset_y) =
-                    icon.as_ref().map(|icon| (icon.offset_x, icon.offset_y)).unwrap_or_default();
+                let (dragging_rect_offset_x, dragging_rect_offset_y) = icon
+                    .as_ref()
+                    .map(|icon| (icon.offset_x, icon.offset_y))
+                    .unwrap_or_default();
                 let drag_image = icon.and_then(|icon| image_from_icon(&icon.icon).ok());
 
                 let Some(event) = delegate.window().currentEvent() else {
@@ -303,7 +334,8 @@ impl RootActiveEventLoop for ActiveEventLoop {
                         // have the same opaque type
                         match file_uris {
                             SendData::Uris(os_strings) => Some(
-                                None.into_iter().chain(os_strings.into_iter().map(ns_url_from_str)),
+                                None.into_iter()
+                                    .chain(os_strings.into_iter().map(ns_url_from_str)),
                             ),
                             SendData::String(string) => Some(
                                 Some(NSString::from_str(&string))
@@ -348,15 +380,19 @@ impl RootActiveEventLoop for ActiveEventLoop {
 
                 let pasteboard_items = NSArray::from_retained_slice(&pasteboard_items);
 
-                let session = delegate.window().beginDraggingSessionWithItems_event_source(
-                    &pasteboard_items,
-                    &event,
-                    ProtocolObject::from_ref(&*delegate),
-                );
+                let session = delegate
+                    .window()
+                    .beginDraggingSessionWithItems_event_source(
+                        &pasteboard_items,
+                        &event,
+                        ProtocolObject::from_ref(&*delegate),
+                    );
 
                 let id = DataTransferId::from_raw(session.draggingSequenceNumber() as i64);
 
-                delegate.view().set_dragging_session(session, drag_operation);
+                delegate
+                    .view()
+                    .set_dragging_session(session, drag_operation);
 
                 Ok(id)
             })
@@ -403,7 +439,11 @@ pub struct PlatformSpecificEventLoopAttributes {
 
 impl Default for PlatformSpecificEventLoopAttributes {
     fn default() -> Self {
-        Self { activation_policy: None, default_menu: true, activate_ignoring_other_apps: true }
+        Self {
+            activation_policy: None,
+            default_menu: true,
+            activate_ignoring_other_apps: true,
+        }
     }
 }
 
@@ -574,18 +614,18 @@ impl EventLoop {
                         Some(Duration::ZERO) => {
                             self.app_state.set_wait_timeout(None);
                             self.app_state.set_stop_before_wait(true);
-                        },
+                        }
                         Some(duration) => {
                             self.app_state.set_stop_before_wait(false);
                             let timeout = Instant::now() + duration;
                             self.app_state.set_wait_timeout(Some(timeout));
                             self.app_state.set_stop_after_wait(true);
-                        },
+                        }
                         None => {
                             self.app_state.set_wait_timeout(None);
                             self.app_state.set_stop_before_wait(false);
                             self.app_state.set_stop_after_wait(true);
-                        },
+                        }
                     }
                     self.app_state.set_stop_on_redraw(true);
                     self.app.run();

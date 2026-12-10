@@ -55,8 +55,11 @@ pub(crate) fn request_pointer_lock(navigator: &Navigator, document: &Document, e
         let element: &ElementExt = element.unchecked_ref();
         let options: PointerLockOptions = Object::new().unchecked_into();
         options.set_unadjusted_movement(true);
-        let _ = REJECT_HANDLER
-            .with(|handler| element.request_pointer_lock_with_options(&options).catch(handler));
+        let _ = REJECT_HANDLER.with(|handler| {
+            element
+                .request_pointer_lock_with_options(&options)
+                .catch(handler)
+        });
     } else {
         element.request_pointer_lock();
     }

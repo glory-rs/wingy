@@ -13,13 +13,16 @@ pub fn resize(
     //
     // FIXME(madsmtm): This should be done by softbuffer internally in the future:
     // https://github.com/rust-windowing/softbuffer/issues/238
-    let (Some(width), Some(height)) =
-        (NonZeroU32::new(surface_size.width), NonZeroU32::new(surface_size.height))
-    else {
+    let (Some(width), Some(height)) = (
+        NonZeroU32::new(surface_size.width),
+        NonZeroU32::new(surface_size.height),
+    ) else {
         return;
     };
 
-    surface.resize(width, height).expect("Failed to resize the softbuffer surface");
+    surface
+        .resize(width, height)
+        .expect("Failed to resize the softbuffer surface");
 }
 
 /// Fill the window buffer with a solid color.
@@ -30,9 +33,13 @@ pub fn fill_with_color(
     let surface_size = surface.window().as_ref().surface_size();
     resize(surface, surface_size);
 
-    let mut buffer = surface.buffer_mut().expect("Failed to get the softbuffer buffer");
+    let mut buffer = surface
+        .buffer_mut()
+        .expect("Failed to get the softbuffer buffer");
     buffer.fill(color);
-    buffer.present().expect("Failed to present the softbuffer buffer");
+    buffer
+        .present()
+        .expect("Failed to present the softbuffer buffer");
 }
 
 #[allow(dead_code)]

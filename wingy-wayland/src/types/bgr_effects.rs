@@ -60,12 +60,12 @@ impl SurfaceBlurEffect {
             SurfaceBlurEffect::Ext(surface) => {
                 surface.set_blur_region(region);
                 true
-            },
+            }
             SurfaceBlurEffect::Kwin(blur, ..) => {
                 blur.set_region(region);
                 blur.commit();
                 true
-            },
+            }
         }
     }
 }
@@ -79,7 +79,7 @@ impl Drop for SurfaceBlurEffect {
                 blur.commit();
                 blur.release();
                 mgr.unset(wl_surface);
-            },
+            }
         }
     }
 }

@@ -19,7 +19,10 @@ pub enum PopError {
 
 impl<T> ConcurrentQueue<T> {
     pub fn unbounded() -> Self {
-        Self { queue: RefCell::new(Vec::new()), closed: Cell::new(false) }
+        Self {
+            queue: RefCell::new(Vec::new()),
+            closed: Cell::new(false),
+        }
     }
 
     pub fn push(&self, value: T) -> Result<(), PushError<T>> {
@@ -32,10 +35,13 @@ impl<T> ConcurrentQueue<T> {
     }
 
     pub fn pop(&self) -> Result<T, PopError> {
-        self.queue
-            .borrow_mut()
-            .pop()
-            .ok_or_else(|| if self.closed.get() { PopError::Closed } else { PopError::Empty })
+        self.queue.borrow_mut().pop().ok_or_else(|| {
+            if self.closed.get() {
+                PopError::Closed
+            } else {
+                PopError::Empty
+            }
+        })
     }
 
     pub fn close(&self) -> bool {

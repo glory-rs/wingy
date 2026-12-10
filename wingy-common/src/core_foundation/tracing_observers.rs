@@ -84,7 +84,7 @@ pub fn tracing_observers(
 
                 let entered = span.entered();
                 spans.borrow_mut().push((entered, RunLoopState::Entered));
-            },
+            }
 
             // Add inner spans that help inspecting the state the runloop is in.
             CFRunLoopActivity::BeforeTimers => {
@@ -94,7 +94,7 @@ pub fn tracing_observers(
                 } else {
                     error!("unbalanced observer invocations");
                 }
-            },
+            }
             CFRunLoopActivity::BeforeSources => {
                 if let Some((_, state)) = spans.borrow_mut().last_mut() {
                     *state = RunLoopState::Entered; // Drop any previous spans.
@@ -102,7 +102,7 @@ pub fn tracing_observers(
                 } else {
                     error!("unbalanced observer invocations");
                 }
-            },
+            }
             CFRunLoopActivity::BeforeWaiting => {
                 if let Some((_, state)) = spans.borrow_mut().last_mut() {
                     *state = RunLoopState::Entered; // Drop any previous spans.
@@ -110,7 +110,7 @@ pub fn tracing_observers(
                 } else {
                     error!("unbalanced observer invocations");
                 }
-            },
+            }
 
             activity => unreachable!("unexpected activity: {activity:?}"),
         }
@@ -127,7 +127,7 @@ pub fn tracing_observers(
                 } else {
                     error!("unbalanced observer invocations");
                 }
-            },
+            }
 
             CFRunLoopActivity::Exit => {
                 if let Some((span, state)) = spans_clone.borrow_mut().pop() {
@@ -136,7 +136,7 @@ pub fn tracing_observers(
                 } else {
                     error!("unbalanced observer invocations");
                 }
-            },
+            }
 
             activity => unreachable!("unexpected activity: {activity:?}"),
         }

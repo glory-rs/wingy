@@ -26,7 +26,8 @@ impl ExtBackgroundEffectManager {
         surface: &WlSurface,
         queue_handle: &QueueHandle<WingyState>,
     ) -> ExtBackgroundEffectSurfaceV1 {
-        self.manager.get_background_effect(surface, queue_handle, ())
+        self.manager
+            .get_background_effect(surface, queue_handle, ())
     }
 }
 

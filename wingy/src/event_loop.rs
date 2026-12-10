@@ -116,7 +116,9 @@ impl EventLoop {
     /// To get the actual event loop, call [`build`][EventLoopBuilder::build] on that.
     #[inline]
     pub fn builder() -> EventLoopBuilder {
-        EventLoopBuilder { platform_specific: Default::default() }
+        EventLoopBuilder {
+            platform_specific: Default::default(),
+        }
     }
 
     /// Run the event loop with the given application on the calling thread.
@@ -192,12 +194,16 @@ impl EventLoop {
             allowed = ?allowed
         )
         .entered();
-        self.event_loop.window_target().listen_device_events(allowed)
+        self.event_loop
+            .window_target()
+            .listen_device_events(allowed)
     }
 
     /// Sets the [`ControlFlow`].
     pub fn set_control_flow(&self, control_flow: ControlFlow) {
-        self.event_loop.window_target().set_control_flow(control_flow);
+        self.event_loop
+            .window_target()
+            .set_control_flow(control_flow);
     }
 
     /// Create custom cursor.
@@ -209,7 +215,9 @@ impl EventLoop {
         &self,
         custom_cursor: CustomCursorSource,
     ) -> Result<CustomCursor, CustomCursorError> {
-        self.event_loop.window_target().create_custom_cursor(custom_cursor)
+        self.event_loop
+            .window_target()
+            .create_custom_cursor(custom_cursor)
     }
 }
 

@@ -201,7 +201,7 @@ impl CustomCursor {
             CustomCursorSource::Image(cursor_image) => cursor_image,
             _ => {
                 return Err(CustomCursorError::UnsupportedSource);
-            },
+            }
         };
 
         // Reverse RGBA order to BGRA.
@@ -227,13 +227,20 @@ impl CustomCursor {
             )
             .map_err(|err| os_error!(err))?;
 
-        Ok(Self { xconn: event_loop.xconn.clone(), cursor })
+        Ok(Self {
+            xconn: event_loop.xconn.clone(),
+            cursor,
+        })
     }
 }
 
 impl Drop for CustomCursor {
     fn drop(&mut self) {
-        self.xconn.xcb_connection().free_cursor(self.cursor).map(|r| r.ignore_error()).ok();
+        self.xconn
+            .xcb_connection()
+            .free_cursor(self.cursor)
+            .map(|r| r.ignore_error())
+            .ok();
     }
 }
 

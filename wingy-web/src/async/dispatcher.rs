@@ -138,8 +138,10 @@ pub struct DispatchRunner<T: 'static> {
 
 impl<T> DispatchRunner<T> {
     pub fn run(&self, main_thread: MainThreadMarker) {
-        while let Some(Closure(closure)) =
-            self.receiver.try_recv().expect("should only be closed when `Dispatcher` is dropped")
+        while let Some(Closure(closure)) = self
+            .receiver
+            .try_recv()
+            .expect("should only be closed when `Dispatcher` is dropped")
         {
             // SAFETY: The given `Closure` here isn't really `'static`, so we shouldn't do anything
             // funny with it here. See `Self::queue()`.

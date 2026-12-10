@@ -100,7 +100,9 @@ impl Dispatch2<ZwpTabletToolV2, WingyState> for TabletToolData {
         let mut data = self.inner.lock().unwrap();
 
         match event {
-            ToolEvent::Type { tool_type: WEnum::Value(tool_type) } => {
+            ToolEvent::Type {
+                tool_type: WEnum::Value(tool_type),
+            } => {
                 data.ty = match tool_type {
                     ToolType::Pen => TabletToolKind::Pen,
                     ToolType::Eraser => TabletToolKind::Eraser,
@@ -112,12 +114,14 @@ impl Dispatch2<ZwpTabletToolV2, WingyState> for TabletToolData {
                     ToolType::Lens => TabletToolKind::Lens,
                     _ => return,
                 };
-            },
-            ToolEvent::Capability { .. } => {},
+            }
+            ToolEvent::Capability { .. } => {}
             ToolEvent::Done => (),
-            ToolEvent::ProximityIn { serial, surface, .. } => {
+            ToolEvent::ProximityIn {
+                serial, surface, ..
+            } => {
                 data.pending.push(TabletEvent::Enter { serial, surface });
-            },
+            }
             ToolEvent::ProximityOut => data.pending.push(TabletEvent::Left),
             ToolEvent::Down { serial } => {
                 let event = TabletEvent::Button {
@@ -127,7 +131,7 @@ impl Dispatch2<ZwpTabletToolV2, WingyState> for TabletToolData {
                 };
 
                 data.pending.push(event);
-            },
+            }
             ToolEvent::Up => {
                 let event = TabletEvent::Button {
                     state: ElementState::Released,
@@ -136,21 +140,28 @@ impl Dispatch2<ZwpTabletToolV2, WingyState> for TabletToolData {
                 };
 
                 data.pending.push(event);
-            },
+            }
             ToolEvent::Tilt { tilt_x, tilt_y } => {
-                data.tool_state.tilt = Some(TabletToolTilt { x: tilt_x as i8, y: tilt_y as i8 });
-            },
+                data.tool_state.tilt = Some(TabletToolTilt {
+                    x: tilt_x as i8,
+                    y: tilt_y as i8,
+                });
+            }
             ToolEvent::Motion { x, y } => {
                 data.position = (x, y).into();
                 data.pending.push(TabletEvent::Moved);
-            },
+            }
             ToolEvent::Pressure { pressure } => {
                 data.tool_state.force = Some(Force::Normalized(pressure as f64 / u16::MAX as f64));
-            },
+            }
             ToolEvent::Rotation { degrees } => {
                 data.tool_state.twist = Some(degrees as u16);
-            },
-            ToolEvent::Button { serial, button, state: WEnum::Value(state) } => {
+            }
+            ToolEvent::Button {
+                serial,
+                button,
+                state: WEnum::Value(state),
+            } => {
                 let state = match state {
                     ButtonState::Released => ElementState::Released,
                     ButtonState::Pressed => ElementState::Pressed,
@@ -168,9 +179,13 @@ impl Dispatch2<ZwpTabletToolV2, WingyState> for TabletToolData {
                     button => TabletToolButton::Other(button as u16),
                 };
 
-                let event = TabletEvent::Button { button, state, serial: Some(serial) };
+                let event = TabletEvent::Button {
+                    button,
+                    state,
+                    serial: Some(serial),
+                };
                 data.pending.push(event);
-            },
+            }
             ToolEvent::Frame { .. } => {
                 let kind = data.ty;
                 for event in std::mem::take(&mut data.pending) {
@@ -189,7 +204,7 @@ impl Dispatch2<ZwpTabletToolV2, WingyState> for TabletToolData {
                             if surface_data.parent_surface().is_none() =>
                         {
                             surface
-                        },
+                        }
                         _ => continue,
                     };
 
@@ -219,7 +234,11 @@ impl Dispatch2<ZwpTabletToolV2, WingyState> for TabletToolData {
                                 data: data.tool_state.clone(),
                             },
                         },
-                        TabletEvent::Button { button, state, serial } => {
+                        TabletEvent::Button {
+                            button,
+                            state,
+                            serial,
+                        } => {
                             // Update serial if we have it.
                             if let Some(serial) = serial {
                                 data.latest_button_serial = Some(serial);
@@ -237,7 +256,7 @@ impl Dispatch2<ZwpTabletToolV2, WingyState> for TabletToolData {
                                 },
                                 is_macos_activation_click: false,
                             }
-                        },
+                        }
                         TabletEvent::Left => WindowEvent::PointerLeft {
                             device_id: None,
                             position: Some(position),
@@ -256,7 +275,7 @@ impl Dispatch2<ZwpTabletToolV2, WingyState> for TabletToolData {
                         data.tool_state = Default::default();
                     }
                 }
-            },
+            }
             _ => (),
         }
     }
@@ -298,10 +317,17 @@ pub(crate) struct TabletToolDataInner {
 // can technically change before the `frame` event.
 #[derive(Debug, Clone)]
 pub(crate) enum TabletEvent {
-    Enter { serial: u32, surface: WlSurface },
+    Enter {
+        serial: u32,
+        surface: WlSurface,
+    },
     Left,
     Moved,
-    Button { button: TabletToolButton, state: ElementState, serial: Option<u32> },
+    Button {
+        button: TabletToolButton,
+        state: ElementState,
+        serial: Option<u32>,
+    },
 }
 
 impl Dispatch2<ZwpTabletV2, WingyState> for () {

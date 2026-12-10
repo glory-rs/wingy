@@ -46,7 +46,10 @@ fn main() -> Result<(), impl std::error::Error> {
             info!("Parent window id: {:?})", window.id());
             self.parent_window_id = Some(window.id());
 
-            self.windows.insert(window.id(), WindowData::new(&self.context, window, 0xffbbbbbb));
+            self.windows.insert(
+                window.id(),
+                WindowData::new(&self.context, window, 0xffbbbbbb),
+            );
         }
 
         fn window_event(
@@ -59,7 +62,7 @@ fn main() -> Result<(), impl std::error::Error> {
                 WindowEvent::CloseRequested => {
                     self.windows.clear();
                     event_loop.exit();
-                },
+                }
                 WindowEvent::PointerEntered { .. } => {
                     // On x11, log when the cursor entered in a window even if the child window
                     // is created by some key inputs.
@@ -67,9 +70,13 @@ fn main() -> Result<(), impl std::error::Error> {
                     // parent window, so we also can see this log when we move
                     // the cursor around (200, 200) in parent window.
                     info!("cursor entered in the window {window_id:?}");
-                },
+                }
                 WindowEvent::KeyboardInput {
-                    event: KeyEvent { state: ElementState::Pressed, .. },
+                    event:
+                        KeyEvent {
+                            state: ElementState::Pressed,
+                            ..
+                        },
                     ..
                 } => {
                     let child_index = self.windows.len() - 1;
@@ -88,7 +95,7 @@ fn main() -> Result<(), impl std::error::Error> {
                         child_id,
                         WindowData::new(&self.context, child_window, child_color),
                     );
-                },
+                }
                 WindowEvent::RedrawRequested => {
                     if let Some(window) = self.windows.get_mut(&window_id) {
                         if window_id == self.parent_window_id.unwrap() {
@@ -97,7 +104,7 @@ fn main() -> Result<(), impl std::error::Error> {
                             fill::fill_with_color(&mut window.surface, window.color);
                         }
                     }
-                },
+                }
                 _ => (),
             }
         }
@@ -129,7 +136,11 @@ fn main() -> Result<(), impl std::error::Error> {
 
     let event_loop = EventLoop::new().unwrap();
     let context = Context::new(event_loop.owned_display_handle()).unwrap();
-    event_loop.run_app(Application { context, parent_window_id: None, windows: HashMap::new() })
+    event_loop.run_app(Application {
+        context,
+        parent_window_id: None,
+        windows: HashMap::new(),
+    })
 }
 
 #[cfg(not(any(wayland_platform, x11_platform, macos_platform, windows_platform)))]

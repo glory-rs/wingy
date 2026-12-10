@@ -126,11 +126,13 @@ define_class!(
             let window_id = window.id();
             app_state::handle_nonuser_events(
                 mtm,
-                std::iter::once(EventWrapper::ScaleFactorChanged(app_state::ScaleFactorChanged {
-                    window,
-                    scale_factor,
-                    suggested_size: size.to_physical(scale_factor),
-                }))
+                std::iter::once(EventWrapper::ScaleFactorChanged(
+                    app_state::ScaleFactorChanged {
+                        window,
+                        scale_factor,
+                        suggested_size: size.to_physical(scale_factor),
+                    },
+                ))
                 .chain(std::iter::once(EventWrapper::Window {
                     window_id,
                     event: WindowEvent::SurfaceResized(size.to_physical(scale_factor)),
@@ -179,26 +181,30 @@ define_class!(
                 UIGestureRecognizerState::Began => {
                     self.ivars().pinch_last_delta.set(recognizer.scale());
                     (TouchPhase::Started, 0.0)
-                },
+                }
                 UIGestureRecognizerState::Changed => {
                     let last_scale: f64 = self.ivars().pinch_last_delta.replace(recognizer.scale());
                     (TouchPhase::Moved, recognizer.scale() - last_scale)
-                },
+                }
                 UIGestureRecognizerState::Ended => {
                     let last_scale: f64 = self.ivars().pinch_last_delta.replace(0.0);
                     (TouchPhase::Moved, recognizer.scale() - last_scale)
-                },
+                }
                 UIGestureRecognizerState::Cancelled | UIGestureRecognizerState::Failed => {
                     self.ivars().rotation_last_delta.set(0.0);
                     // Pass -delta so that action is reversed
                     (TouchPhase::Cancelled, -recognizer.scale())
-                },
+                }
                 state => panic!("unexpected recognizer state: {state:?}"),
             };
 
             let gesture_event = EventWrapper::Window {
                 window_id: window.id(),
-                event: WindowEvent::PinchGesture { device_id: None, delta: delta as f64, phase },
+                event: WindowEvent::PinchGesture {
+                    device_id: None,
+                    delta: delta as f64,
+                    phase,
+                },
             };
 
             let mtm = MainThreadMarker::new().unwrap();
@@ -231,24 +237,26 @@ define_class!(
                     self.ivars().rotation_last_delta.set(0.0);
 
                     (TouchPhase::Started, 0.0)
-                },
+                }
                 UIGestureRecognizerState::Changed => {
-                    let last_rotation =
-                        self.ivars().rotation_last_delta.replace(recognizer.rotation());
+                    let last_rotation = self
+                        .ivars()
+                        .rotation_last_delta
+                        .replace(recognizer.rotation());
 
                     (TouchPhase::Moved, recognizer.rotation() - last_rotation)
-                },
+                }
                 UIGestureRecognizerState::Ended => {
                     let last_rotation = self.ivars().rotation_last_delta.replace(0.0);
 
                     (TouchPhase::Ended, recognizer.rotation() - last_rotation)
-                },
+                }
                 UIGestureRecognizerState::Cancelled | UIGestureRecognizerState::Failed => {
                     self.ivars().rotation_last_delta.set(0.0);
 
                     // Pass -delta so that action is reversed
                     (TouchPhase::Cancelled, -recognizer.rotation())
-                },
+                }
                 state => panic!("unexpected recognizer state: {state:?}"),
             };
 
@@ -278,7 +286,7 @@ define_class!(
                     self.ivars().pan_last_delta.set(translation);
 
                     (TouchPhase::Started, 0.0, 0.0)
-                },
+                }
                 UIGestureRecognizerState::Changed => {
                     let last_pan: CGPoint = self.ivars().pan_last_delta.replace(translation);
 
@@ -286,23 +294,27 @@ define_class!(
                     let dy = translation.y - last_pan.y;
 
                     (TouchPhase::Moved, dx, dy)
-                },
+                }
                 UIGestureRecognizerState::Ended => {
-                    let last_pan: CGPoint =
-                        self.ivars().pan_last_delta.replace(CGPoint { x: 0.0, y: 0.0 });
+                    let last_pan: CGPoint = self
+                        .ivars()
+                        .pan_last_delta
+                        .replace(CGPoint { x: 0.0, y: 0.0 });
 
                     let dx = translation.x - last_pan.x;
                     let dy = translation.y - last_pan.y;
 
                     (TouchPhase::Ended, dx, dy)
-                },
+                }
                 UIGestureRecognizerState::Cancelled | UIGestureRecognizerState::Failed => {
-                    let last_pan: CGPoint =
-                        self.ivars().pan_last_delta.replace(CGPoint { x: 0.0, y: 0.0 });
+                    let last_pan: CGPoint = self
+                        .ivars()
+                        .pan_last_delta
+                        .replace(CGPoint { x: 0.0, y: 0.0 });
 
                     // Pass -delta so that action is reversed
                     (TouchPhase::Cancelled, -last_pan.x, -last_pan.y)
-                },
+                }
                 state => panic!("unexpected recognizer state: {state:?}"),
             };
 
@@ -455,7 +467,8 @@ define_class!(
             from_position: &UITextPosition,
             to_position: &UITextPosition,
         ) -> Option<Retained<UITextRange>> {
-            self.native_text().textRangeFromPosition_toPosition(from_position, to_position)
+            self.native_text()
+                .textRangeFromPosition_toPosition(from_position, to_position)
         }
         #[unsafe(method_id(positionFromPosition:offset:))]
         fn position_from_position_offset(
@@ -463,7 +476,8 @@ define_class!(
             position: &UITextPosition,
             offset: NSInteger,
         ) -> Option<Retained<UITextPosition>> {
-            self.native_text().positionFromPosition_offset(position, offset)
+            self.native_text()
+                .positionFromPosition_offset(position, offset)
         }
         #[unsafe(method_id(positionFromPosition:inDirection:offset:))]
         fn position_from_position_in_direction_offset(
@@ -472,7 +486,8 @@ define_class!(
             direction: UITextLayoutDirection,
             offset: NSInteger,
         ) -> Option<Retained<UITextPosition>> {
-            self.native_text().positionFromPosition_inDirection_offset(position, direction, offset)
+            self.native_text()
+                .positionFromPosition_inDirection_offset(position, direction, offset)
         }
         #[unsafe(method(comparePosition:toPosition:))]
         fn compare_position_to_position(
@@ -480,7 +495,8 @@ define_class!(
             position: &UITextPosition,
             other: &UITextPosition,
         ) -> NSComparisonResult {
-            self.native_text().comparePosition_toPosition(position, other)
+            self.native_text()
+                .comparePosition_toPosition(position, other)
         }
         #[unsafe(method(offsetFromPosition:toPosition:))]
         fn offset_from_position_to_position(
@@ -488,11 +504,17 @@ define_class!(
             from: &UITextPosition,
             to_position: &UITextPosition,
         ) -> NSInteger {
-            self.native_text().offsetFromPosition_toPosition(from, to_position)
+            self.native_text()
+                .offsetFromPosition_toPosition(from, to_position)
         }
         #[unsafe(method_id(inputDelegate))]
         fn input_delegate(&self) -> Option<Retained<ProtocolObject<dyn UITextInputDelegate>>> {
-            self.ivars().text_input.delegate.borrow().as_ref().and_then(|weak| weak.load())
+            self.ivars()
+                .text_input
+                .delegate
+                .borrow()
+                .as_ref()
+                .and_then(|weak| weak.load())
         }
         #[unsafe(method(setInputDelegate:))]
         fn set_input_delegate(
@@ -512,7 +534,8 @@ define_class!(
             range: &UITextRange,
             direction: UITextLayoutDirection,
         ) -> Option<Retained<UITextPosition>> {
-            self.native_text().positionWithinRange_farthestInDirection(range, direction)
+            self.native_text()
+                .positionWithinRange_farthestInDirection(range, direction)
         }
         #[unsafe(method_id(characterRangeByExtendingPosition:inDirection:))]
         fn character_range_by_extending_position_in_direction(
@@ -520,7 +543,8 @@ define_class!(
             position: &UITextPosition,
             direction: UITextLayoutDirection,
         ) -> Option<Retained<UITextRange>> {
-            self.native_text().characterRangeByExtendingPosition_inDirection(position, direction)
+            self.native_text()
+                .characterRangeByExtendingPosition_inDirection(position, direction)
         }
         #[unsafe(method(baseWritingDirectionForPosition:inDirection:))]
         fn base_writing_direction(
@@ -528,11 +552,13 @@ define_class!(
             position: &UITextPosition,
             direction: UITextStorageDirection,
         ) -> NSWritingDirection {
-            self.native_text().baseWritingDirectionForPosition_inDirection(position, direction)
+            self.native_text()
+                .baseWritingDirectionForPosition_inDirection(position, direction)
         }
         #[unsafe(method(setBaseWritingDirection:forRange:))]
         fn set_base_writing_direction(&self, direction: NSWritingDirection, range: &UITextRange) {
-            self.native_text().setBaseWritingDirection_forRange(direction, range)
+            self.native_text()
+                .setBaseWritingDirection_forRange(direction, range)
         }
         #[unsafe(method(firstRectForRange:))]
         fn first_rect_for_range(&self, range: &UITextRange) -> CGRect {
@@ -581,14 +607,22 @@ impl WingyView {
     pub(crate) fn update_ime(&self, data: wingy_core::window::ImeRequestData) {
         let notify =
             data.surrounding_text.is_some() && self.native_text().markedTextRange().is_none();
-        let delegate =
-            self.ivars().text_input.delegate.borrow().as_ref().and_then(|weak| weak.load());
+        let delegate = self
+            .ivars()
+            .text_input
+            .delegate
+            .borrow()
+            .as_ref()
+            .and_then(|weak| weak.load());
         let input = ProtocolObject::from_ref(self);
         if notify && let Some(delegate) = &delegate {
             delegate.textWillChange(Some(input));
             delegate.selectionWillChange(Some(input));
         }
-        let changed = self.ivars().text_input.update(data, self.contentScaleFactor() as f64);
+        let changed = self
+            .ivars()
+            .text_input
+            .update(data, self.contentScaleFactor() as f64);
         if changed && self.isFirstResponder() {
             self.reloadInputViews();
         }
@@ -617,7 +651,10 @@ impl WingyView {
         };
         app_state::handle_nonuser_event(
             MainThreadMarker::from(self),
-            EventWrapper::Window { window_id: window.id(), event: WindowEvent::Ime(event) },
+            EventWrapper::Window {
+                window_id: window.id(),
+                event: WindowEvent::Ime(event),
+            },
         );
     }
     fn native_set_marked(&self, text: Option<&NSString>, selected: NSRange) {
@@ -631,7 +668,8 @@ impl WingyView {
         {
             return;
         }
-        self.native_text().setMarkedText_selectedRange(text, selected);
+        self.native_text()
+            .setMarkedText_selectedRange(text, selected);
         self.finish_native_traits();
         self.emit_ime(self.ivars().text_input.preedit());
     }
@@ -689,8 +727,12 @@ impl WingyView {
         // replacement of the current selected range remain supported.
         if !composing {
             let begin = self.native_text().beginningOfDocument();
-            let start = self.native_text().offsetFromPosition_toPosition(&begin, &range.start());
-            let end = self.native_text().offsetFromPosition_toPosition(&begin, &range.end());
+            let start = self
+                .native_text()
+                .offsetFromPosition_toPosition(&begin, &range.start());
+            let end = self
+                .native_text()
+                .offsetFromPosition_toPosition(&begin, &range.end());
             let selected = self.ivars().text_input.selection();
             if usize::try_from(start).ok() != Some(selected.location)
                 || usize::try_from(end).ok() != selected.location.checked_add(selected.length)
@@ -823,7 +865,9 @@ impl WingyView {
                 };
                 rotation.setDelegate(Some(ProtocolObject::from_ref(self)));
                 self.addGestureRecognizer(&rotation);
-                self.ivars().rotation_gesture_recognizer.replace(Some(rotation));
+                self.ivars()
+                    .rotation_gesture_recognizer
+                    .replace(Some(rotation));
             }
         } else if let Some(recognizer) = self.ivars().rotation_gesture_recognizer.take() {
             self.removeGestureRecognizer(&recognizer);
@@ -842,7 +886,7 @@ impl WingyView {
                     _ => {
                         let trait_collection = self.traitCollection();
                         trait_collection.forceTouchCapability() == UIForceTouchCapability::Available
-                    },
+                    }
                 };
 
                 if use_force {
@@ -890,7 +934,7 @@ impl WingyView {
                                 );
                                 ivars.primary_finger.set(Some(finger_id));
                                 true
-                            },
+                            }
                         }
                     };
 
@@ -927,7 +971,7 @@ impl WingyView {
                             is_macos_activation_click: false,
                         },
                     });
-                },
+                }
                 UITouchPhase::Moved => {
                     let (primary, source) = if let UITouchType::Pencil = touch_type {
                         let tool_data = self.tablet_tool_data_for_pencil(&touch);
@@ -954,7 +998,7 @@ impl WingyView {
                             source,
                         },
                     });
-                },
+                }
                 // 2 is UITouchPhase::Stationary and is not expected here
                 UITouchPhase::Ended | UITouchPhase::Cancelled => {
                     let primary = if let UITouchType::Pencil = touch_type {
@@ -1004,7 +1048,7 @@ impl WingyView {
                             },
                         },
                     });
-                },
+                }
                 _ => panic!("unexpected touch phase: {phase:?}"),
             }
         }
@@ -1016,7 +1060,10 @@ impl WingyView {
         let force = if available!(ios = 9.0, tvos = 9.0, visionos = 1.0) {
             let force_val = touch.force();
             let max_force = touch.maximumPossibleForce();
-            Some(Force::Calibrated { force: force_val as _, max_possible_force: max_force as _ })
+            Some(Force::Calibrated {
+                force: force_val as _,
+                max_possible_force: max_force as _,
+            })
         } else {
             None
         };
@@ -1024,7 +1071,10 @@ impl WingyView {
         let angle = if available!(ios = 9.1, tvos = 9.0, visionos = 1.0) {
             let altitude = touch.altitudeAngle();
             let azimuth = touch.azimuthAngleInView(Some(self));
-            Some(TabletToolAngle { altitude: altitude as _, azimuth: azimuth as _ })
+            Some(TabletToolAngle {
+                altitude: altitude as _,
+                azimuth: azimuth as _,
+            })
         } else {
             None
         };

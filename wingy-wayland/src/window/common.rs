@@ -285,7 +285,8 @@ impl WindowCommon {
     }
 
     pub(crate) fn set_cursor_hittest(&self, hittest: bool) -> Result<(), RequestError> {
-        self.handles.set_cursor_hittest(self.state.lock().unwrap().window.wl_surface(), hittest)
+        self.handles
+            .set_cursor_hittest(self.state.lock().unwrap().window.wl_surface(), hittest)
     }
 
     pub(crate) fn current_monitor(&self) -> Option<CoreMonitorHandle> {
@@ -304,7 +305,10 @@ impl WindowCommon {
 
 impl Drop for WindowCommon {
     fn drop(&mut self) {
-        self.handles.window_requests.closed.store(true, Ordering::Relaxed);
+        self.handles
+            .window_requests
+            .closed
+            .store(true, Ordering::Relaxed);
         self.handles.event_loop_awakener.ping();
     }
 }

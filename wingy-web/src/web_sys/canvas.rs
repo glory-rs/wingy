@@ -198,7 +198,10 @@ impl Canvas {
 
     pub fn position(&self) -> LogicalPosition<f64> {
         let bounds = self.common.raw.get_bounding_client_rect();
-        let mut position = LogicalPosition { x: bounds.x(), y: bounds.y() };
+        let mut position = LogicalPosition {
+            x: bounds.x(),
+            y: bounds.y(),
+        };
 
         if self.document().contains(Some(self.raw())) && self.style().get("display") != "none" {
             position.x += super::style_size_property(self.style(), "border-left-width")
@@ -313,8 +316,9 @@ impl Canvas {
         F: 'static + FnMut(PhysicalKey, Key, Option<SmolStr>, KeyLocation, bool, ModifiersState),
     {
         let prevent_default = Rc::clone(&self.prevent_default);
-        self.handlers.borrow_mut().on_keyboard_press =
-            Some(self.common.add_event("keydown", move |event: KeyboardEvent| {
+        self.handlers.borrow_mut().on_keyboard_press = Some(self.common.add_event(
+            "keydown",
+            move |event: KeyboardEvent| {
                 if prevent_default.get() {
                     event.prevent_default();
                 }
@@ -328,7 +332,8 @@ impl Canvas {
                     event.repeat(),
                     modifiers,
                 );
-            }));
+            },
+        ));
     }
 
     pub fn on_pointer_leave<F>(&self, handler: F)
@@ -336,7 +341,10 @@ impl Canvas {
         F: 'static
             + FnMut(ModifiersState, Option<DeviceId>, bool, PhysicalPosition<f64>, PointerKind),
     {
-        self.handlers.borrow_mut().pointer_handler.on_pointer_leave(&self.common, handler)
+        self.handlers
+            .borrow_mut()
+            .pointer_handler
+            .on_pointer_leave(&self.common, handler)
     }
 
     pub fn on_pointer_enter<F>(&self, handler: F)
@@ -344,7 +352,10 @@ impl Canvas {
         F: 'static
             + FnMut(ModifiersState, Option<DeviceId>, bool, PhysicalPosition<f64>, PointerKind),
     {
-        self.handlers.borrow_mut().pointer_handler.on_pointer_enter(&self.common, handler)
+        self.handlers
+            .borrow_mut()
+            .pointer_handler
+            .on_pointer_enter(&self.common, handler)
     }
 
     pub fn on_pointer_release<C>(&self, handler: C)
@@ -352,7 +363,10 @@ impl Canvas {
         C: 'static
             + FnMut(ModifiersState, Option<DeviceId>, bool, PhysicalPosition<f64>, ButtonSource),
     {
-        self.handlers.borrow_mut().pointer_handler.on_pointer_release(&self.common, handler)
+        self.handlers
+            .borrow_mut()
+            .pointer_handler
+            .on_pointer_release(&self.common, handler)
     }
 
     pub fn on_pointer_press<C>(&self, handler: C)
@@ -451,17 +465,22 @@ impl Canvas {
     where
         F: 'static + FnMut(),
     {
-        self.handlers.borrow_mut().animation_frame_handler.on_animation_frame(f)
+        self.handlers
+            .borrow_mut()
+            .animation_frame_handler
+            .on_animation_frame(f)
     }
 
     pub(crate) fn on_context_menu(&self) {
         let prevent_default = Rc::clone(&self.prevent_default);
-        self.handlers.borrow_mut().on_context_menu =
-            Some(self.common.add_event("contextmenu", move |event: PointerEvent| {
+        self.handlers.borrow_mut().on_context_menu = Some(self.common.add_event(
+            "contextmenu",
+            move |event: PointerEvent| {
                 if prevent_default.get() {
                     event.prevent_default();
                 }
-            }));
+            },
+        ));
     }
 
     pub(crate) fn request_fullscreen(&self, fullscreen: Fullscreen) {
@@ -583,14 +602,20 @@ impl Style {
     }
 
     pub(crate) fn get(&self, property: &str) -> String {
-        self.read.get_property_value(property).expect("Invalid property")
+        self.read
+            .get_property_value(property)
+            .expect("Invalid property")
     }
 
     pub(crate) fn remove(&self, property: &str) {
-        self.write.remove_property(property).expect("Property is read only");
+        self.write
+            .remove_property(property)
+            .expect("Property is read only");
     }
 
     pub(crate) fn set(&self, property: &str, value: &str) {
-        self.write.set_property(property, value).expect("Property is read only");
+        self.write
+            .set_property(property, value)
+            .expect("Property is read only");
     }
 }
