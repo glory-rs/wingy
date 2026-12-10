@@ -75,15 +75,15 @@ jobs:
           $target = $metadata.target_directory
           cargo test --locked -p wingy-dpi -p wingy-core -p wingy-common -p wingy-win32 -p wingy
           if ($LASTEXITCODE) { throw 'Validation failed' }
-          rustc --edition=2024 --test wingy-android/src/event_loop_lifetime.rs -o (Join-Path $target "activity-tests.exe")
+          rustc --edition=2024 --test crates/android/src/event_loop_lifetime.rs -o (Join-Path $target "activity-tests.exe")
           if ($LASTEXITCODE) { throw 'Validation failed' }
           & (Join-Path $target "activity-tests.exe")
           if ($LASTEXITCODE) { throw 'Validation failed' }
-          rustc --edition=2024 --test wingy-uikit/src/text_input_model.rs -o (Join-Path $target "uikit-tests.exe")
+          rustc --edition=2024 --test crates/uikit/src/text_input_model.rs -o (Join-Path $target "uikit-tests.exe")
           if ($LASTEXITCODE) { throw 'Validation failed' }
           & (Join-Path $target "uikit-tests.exe")
           if ($LASTEXITCODE) { throw 'Validation failed' }
-          rustc --edition=2024 --test wingy-android/src/text_input_model.rs -o (Join-Path $target "game-ime-tests.exe")
+          rustc --edition=2024 --test crates/android/src/text_input_model.rs -o (Join-Path $target "game-ime-tests.exe")
           if ($LASTEXITCODE) { throw 'Validation failed' }
           & (Join-Path $target "game-ime-tests.exe")
           if ($LASTEXITCODE) { throw 'Validation failed' }
