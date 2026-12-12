@@ -12,8 +12,8 @@ use wingy_core::error::{CreateWindowError, NotSupportedError, RequestError};
 use wingy_core::icon::Icon;
 use wingy_core::monitor::{Fullscreen, MonitorHandle as CoremMonitorHandle};
 use wingy_core::window::{
-    CursorGrabMode, ImeRequestError, ResizeDirection, Theme, UserAttentionType,
-    Window as RootWindow, WindowAttributes, WindowButtons, WindowId, WindowLevel, WindowType,
+    CursorGrabMode, ResizeDirection, Theme, UserAttentionType, Window as RootWindow,
+    WindowAttributes, WindowButtons, WindowId, WindowLevel, WindowType,
 };
 
 use crate::r#async::Dispatcher;
@@ -321,14 +321,6 @@ impl RootWindow for Window {
 
     fn set_window_icon(&self, _: Option<Icon>) {
         // Currently an intentional no-op
-    }
-
-    fn ime_capabilities(&self) -> Option<wingy_core::window::ImeCapabilities> {
-        None
-    }
-
-    fn request_ime_update(&self, _: wingy_core::window::ImeRequest) -> Result<(), ImeRequestError> {
-        Err(ImeRequestError::NotSupported)
     }
 
     fn focus_window(&self) {
