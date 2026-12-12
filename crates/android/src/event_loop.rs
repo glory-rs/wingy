@@ -25,9 +25,8 @@ use wingy_core::event_loop::{
 };
 use wingy_core::monitor::{Fullscreen, MonitorHandle as CoreMonitorHandle};
 use wingy_core::window::{
-    self, CursorGrabMode, ImeCapabilities, ImePurpose, ImeRequest, ImeRequestError,
-    ResizeDirection, Theme, Window as CoreWindow, WindowAttributes, WindowButtons, WindowId,
-    WindowLevel,
+    self, CursorGrabMode, ImeCapabilities, ImeRequest, ImeRequestError, ResizeDirection, Theme,
+    Window as CoreWindow, WindowAttributes, WindowButtons, WindowId, WindowLevel,
 };
 
 use crate::keycodes;
@@ -1119,8 +1118,6 @@ impl CoreWindow for Window {
 
     fn set_window_icon(&self, _window_icon: Option<wingy_core::icon::Icon>) {}
 
-    fn set_ime_cursor_area(&self, _position: Position, _size: Size) {}
-
     fn request_ime_update(&self, request: ImeRequest) -> Result<(), ImeRequestError> {
         #[cfg(feature = "game-activity")]
         {
@@ -1162,8 +1159,6 @@ impl CoreWindow for Window {
         #[cfg(not(feature = "game-activity"))]
         *self.ime_capabilities.lock().unwrap()
     }
-
-    fn set_ime_purpose(&self, _purpose: ImePurpose) {}
 
     fn focus_window(&self) {}
 
