@@ -1275,128 +1275,11 @@ pub trait Window: Any + Send + Sync + fmt::Debug {
     /// - **Wayland:** The compositor needs to implement `xdg_toplevel_icon`.
     fn set_window_icon(&self, window_icon: Option<Icon>);
 
-    /// Set the IME cursor editing area, where the `position` is the top left corner of that area
-    /// in surface coordinates and `size` is the size of this area starting from the position. An
-    /// example of such area could be a input field in the UI or line in the editor.
-    ///
-    /// The windowing system could place a candidate box close to that area, but try to not obscure
-    /// the specified area, so the user input to it stays visible.
-    ///
-    /// The candidate box is the window / popup / overlay that allows you to select the desired
-    /// characters. The look of this box may differ between input devices, even on the same
-    /// platform.
-    ///
-    /// (Apple's official term is "candidate window", see their [chinese] and [japanese] guides).
-    ///
-    /// ## Example
-    ///
-    /// ```no_run
-    /// # use dpi::{LogicalPosition, PhysicalPosition, LogicalSize, PhysicalSize};
-    /// # use wingy_core::window::Window;
-    /// # fn scope(window: &dyn Window) {
-    /// // Specify the position in logical dimensions like this:
-    /// window.set_ime_cursor_area(
-    ///     LogicalPosition::new(400.0, 200.0).into(),
-    ///     LogicalSize::new(100, 100).into(),
-    /// );
-    ///
-    /// // Or specify the position in physical dimensions like this:
-    /// window.set_ime_cursor_area(
-    ///     PhysicalPosition::new(400, 200).into(),
-    ///     PhysicalSize::new(100, 100).into(),
-    /// );
-    /// # }
-    /// ```
-    ///
-    /// ## Platform-specific
-    ///
-    /// - **iOS / Android / Web / Orbital:** Unsupported.
-    ///
-    /// [chinese]: https://support.apple.com/guide/chinese-input-method/use-the-candidate-window-cim12992/104/mac/12.0
-    /// [japanese]: https://support.apple.com/guide/japanese-input-method/use-the-candidate-window-jpim10262/6.3/mac/12.0
-    #[deprecated = "use Window::request_ime_update instead"]
-    fn set_ime_cursor_area(&self, position: Position, size: Size) {
-        if self
-            .ime_capabilities()
-            .map(|caps| caps.cursor_area())
-            .unwrap_or(false)
-        {
-            let _ = self.request_ime_update(ImeRequest::Update(
-                ImeRequestData::default().with_cursor_area(position, size),
-            ));
-        }
-    }
-
-    /// Sets whether the window should get IME events
-    ///
-    /// When IME is allowed, the window will receive [`Ime`] events, and during the
-    /// preedit phase the window will NOT get [`KeyboardInput`] events. The window
-    /// should allow IME when it is expecting text input.
-    ///
-    /// When IME is not allowed, the window won't receive [`Ime`] events, and will
-    /// receive [`KeyboardInput`] events for every keypress instead. Not allowing
-    /// IME is useful for games for example.
-    ///
-    /// IME is **not** allowed by default.
-    ///
-    /// ## Platform-specific
-    ///
-    /// - **macOS:** IME must be enabled to receive text-input where dead-key sequences are
-    ///   combined.
-    /// - **iOS / Android:** This will show / hide the soft keyboard.
-    /// - **Web / Orbital:** Unsupported.
-    /// - **X11**: Enabling IME will disable dead keys reporting during compose.
-    ///
-    /// [`Ime`]: crate::event::WindowEvent::Ime
-    /// [`KeyboardInput`]: crate::event::WindowEvent::KeyboardInput
-    #[deprecated = "use Window::request_ime_update instead"]
-    fn set_ime_allowed(&self, allowed: bool) {
-        let action = if allowed {
-            let position = LogicalPosition::new(0, 0);
-            let size = LogicalSize::new(0, 0);
-            let ime_caps = ImeCapabilities::new()
-                .with_hint_and_purpose()
-                .with_cursor_area();
-            let request_data = ImeRequestData {
-                hint_and_purpose: Some((ImeHint::NONE, ImePurpose::Normal)),
-                // WARNING: there's nothing sensible to use here by default.
-                cursor_area: Some((position.into(), size.into())),
-                ..ImeRequestData::default()
-            };
-
-            // Enable all capabilities to reflect the old behavior.
-            ImeRequest::Enable(ImeEnableRequest::new(ime_caps, request_data).unwrap())
-        } else {
-            ImeRequest::Disable
-        };
-
-        let _ = self.request_ime_update(action);
-    }
-
-    /// Sets the IME purpose for the window using [`ImePurpose`].
-    ///
-    /// ## Platform-specific
-    ///
-    /// - **iOS / Android / Web / Windows / X11 / macOS / Orbital:** Unsupported.
-    #[deprecated = "use Window::request_ime_update instead"]
-    fn set_ime_purpose(&self, purpose: ImePurpose) {
-        if self
-            .ime_capabilities()
-            .map(|caps| caps.hint_and_purpose())
-            .unwrap_or(false)
-        {
-            let _ = self.request_ime_update(ImeRequest::Update(ImeRequestData {
-                hint_and_purpose: Some((ImeHint::NONE, purpose)),
-                ..ImeRequestData::default()
-            }));
-        }
-    }
-
     /// Atomically apply request to IME.
     ///
     /// For details consult [`ImeRequest`] and [`ImeCapabilities`].
     ///
-    /// Input methods allows the user to compose text without using a keyboard. Requesting one may
+    /// Input methods allow the user to compose text without using a keyboard. Requesting one may
     /// be beneficial for touch screen environments or ones where, for example, East Asian scripts
     /// may be entered.
     ///
@@ -1404,48 +1287,50 @@ pub trait Window: Any + Send + Sync + fmt::Debug {
     /// application should inform the IME of the switch by disabling the IME and enabling it again
     /// in the other area.
     ///
-    /// IME is **not** enabled by default.
+    /// IME is disabled by default. On platforms without IME support, disabling is a
+    /// successful no-op and other requests return [`ImeRequestError::NotSupported`].
     ///
     /// ## Example
     ///
     /// ```no_run
     /// # use dpi::{Position, Size};
-    /// # use wingy_core::window::{Window, ImeHint, ImePurpose, ImeRequest, ImeCapabilities, ImeRequestData, ImeEnableRequest};
+    /// # use wingy_core::window::{Window, ImeHint, ImePurpose, ImeRequest, ImeRequestData};
     /// # fn scope(window: &dyn Window, cursor_pos: Position, cursor_size: Size) {
     /// // Clear previous state by switching off IME
-    /// window.request_ime_update(ImeRequest::Disable).expect("Disable cannot fail");
-    ///
-    /// let ime_caps = ImeCapabilities::new().with_cursor_area().with_hint_and_purpose();
-    /// let request_data = ImeRequestData::default()
-    ///                          .with_hint_and_purpose(ImeHint::NONE, ImePurpose::Normal)
-    ///                          .with_cursor_area(cursor_pos, cursor_size);
-    /// let enable_ime = ImeEnableRequest::new(ime_caps, request_data.clone()).unwrap();
-    /// window.request_ime_update(ImeRequest::Enable(enable_ime)).expect("Enabling may fail if IME is not supported");
-    ///
-    /// // Update the current state
     /// window
-    ///     .request_ime_update(ImeRequest::Update(request_data.clone()))
-    ///     .expect("will fail if it's not enabled or ime is not supported");
+    ///     .request_ime_update(ImeRequest::Disable)
+    ///     .expect("Disable cannot fail");
     ///
-    /// // Update the current state
+    /// let data = ImeRequestData::default()
+    ///     .with_hint_and_purpose(ImeHint::NONE, ImePurpose::Normal)
+    ///     .with_cursor_area(cursor_pos, cursor_size);
     /// window
-    ///     .request_ime_update(ImeRequest::Update(
-    ///        request_data.with_cursor_area(cursor_pos, cursor_size),
-    ///     ))
-    ///     .expect("Can fail - we didn't submit a cursor position initially");
+    ///     .request_ime_update(ImeRequest::Enable(data.into()))
+    ///     .expect("IME unavailable");
+    ///
+    /// let update = ImeRequestData::default().with_cursor_area(cursor_pos, cursor_size);
+    /// window
+    ///     .request_ime_update(ImeRequest::Update(update))
+    ///     .expect("IME disabled");
     ///
     /// // Switch off IME
-    /// window.request_ime_update(ImeRequest::Disable).expect("Disable cannot fail");
+    /// window
+    ///     .request_ime_update(ImeRequest::Disable)
+    ///     .expect("Disable cannot fail");
     /// # }
     /// ```
-    fn request_ime_update(&self, request: ImeRequest) -> Result<(), ImeRequestError>;
+    fn request_ime_update(&self, request: ImeRequest) -> Result<(), ImeRequestError> {
+        request.without_ime()
+    }
 
     /// Return enabled by the client [`ImeCapabilities`] for this window.
     ///
     /// When the IME is not yet enabled it'll return `None`.
     ///
     /// By default IME is disabled, thus will return `None`.
-    fn ime_capabilities(&self) -> Option<ImeCapabilities>;
+    fn ime_capabilities(&self) -> Option<ImeCapabilities> {
+        None
+    }
 
     /// Brings the window to the front and sets input focus. Has no effect if the window is
     /// already in focus, minimized, or not visible.
@@ -1826,7 +1711,7 @@ pub enum WindowLevel {
     AlwaysOnTop,
 }
 
-/// Generic IME purposes for use in [`Window::set_ime_purpose`].
+/// Generic IME purposes for use in [`ImeRequestData::with_hint_and_purpose`].
 ///
 /// The purpose should reflect the kind of data to be entered.
 /// The purpose may improve UX by optimizing the IME for the specific use case,
@@ -2031,14 +1916,8 @@ impl ImeSurroundingText {
 #[derive(Debug, PartialEq, Clone)]
 #[non_exhaustive]
 pub enum ImeRequest {
-    /// Enable the IME with the [`ImeCapabilities`] and [`ImeRequestData`] as initial state. When
-    /// the [`ImeRequestData`] is **not** matching capabilities fully, the default values will be
-    /// used instead.
-    ///
-    /// **Requesting to update data matching not enabled capabilities will result in update
-    /// being ignored.** The wingy backend in such cases is recommended to log a warning. This
-    /// applies to both [`ImeRequest::Enable`] and [`ImeRequest::Update`]. For details on
-    /// capabilities refer to [`ImeCapabilities`].
+    /// Enable the IME with the capabilities implied by the initial [`ImeRequestData`].
+    /// Updates for capabilities outside this set are ignored.
     ///
     /// To update the [`ImeCapabilities`], the IME must be disabled and then re-enabled.
     Enable(ImeEnableRequest),
@@ -2051,6 +1930,15 @@ pub enum ImeRequest {
     Disable,
 }
 
+impl ImeRequest {
+    fn without_ime(self) -> Result<(), ImeRequestError> {
+        match self {
+            Self::Disable => Ok(()),
+            Self::Enable(_) | Self::Update(_) => Err(ImeRequestError::NotSupported),
+        }
+    }
+}
+
 /// Initial IME request.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImeEnableRequest {
@@ -2058,27 +1946,30 @@ pub struct ImeEnableRequest {
     request_data: ImeRequestData,
 }
 
-impl ImeEnableRequest {
-    /// Create request for the [`ImeRequest::Enable`]
-    ///
-    /// This will return [`None`] if some capability was requested but its initial value was not
-    /// set by the user or value was set by the user, but capability not requested.
-    pub fn new(capabilities: ImeCapabilities, request_data: ImeRequestData) -> Option<Self> {
-        if capabilities.cursor_area() ^ request_data.cursor_area.is_some() {
-            return None;
+impl From<ImeRequestData> for ImeEnableRequest {
+    fn from(request_data: ImeRequestData) -> Self {
+        let mut capabilities = ImeCapabilities::new();
+        if request_data.cursor_area.is_some() {
+            capabilities = capabilities.with_cursor_area();
         }
-
-        if capabilities.hint_and_purpose() ^ request_data.hint_and_purpose.is_some() {
-            return None;
+        if request_data.hint_and_purpose.is_some() {
+            capabilities = capabilities.with_hint_and_purpose();
         }
-
-        if capabilities.surrounding_text() ^ request_data.surrounding_text.is_some() {
-            return None;
+        if request_data.surrounding_text.is_some() {
+            capabilities = capabilities.with_surrounding_text();
         }
-        Some(Self {
+        Self {
             capabilities,
             request_data,
-        })
+        }
+    }
+}
+
+impl ImeEnableRequest {
+    /// Require an exact capability set. Use [`From<ImeRequestData>`] to infer it instead.
+    pub fn new(capabilities: ImeCapabilities, request_data: ImeRequestData) -> Option<Self> {
+        let request = Self::from(request_data);
+        (request.capabilities == capabilities).then_some(request)
     }
 
     /// [`ImeCapabilities`] to enable.
@@ -2348,7 +2239,23 @@ mod tests {
         ImeCapabilities, ImeEnableRequest, ImeRequestData, ImeSurroundingText,
         ImeSurroundingTextError,
     };
-    use crate::window::{ImeHint, ImePurpose};
+    use crate::window::{ImeHint, ImePurpose, ImeRequest, ImeRequestError};
+
+    #[test]
+    fn ime_unsupported_backend_allows_repeated_disable() {
+        assert_eq!(ImeRequest::Disable.without_ime(), Ok(()));
+        let data = ImeRequestData::default();
+        assert_eq!(
+            ImeRequest::Enable(data.clone().into()).without_ime(),
+            Err(ImeRequestError::NotSupported)
+        );
+        assert_eq!(
+            ImeRequest::Update(data).without_ime(),
+            Err(ImeRequestError::NotSupported)
+        );
+        assert_eq!(ImeRequest::Disable.without_ime(), Ok(()));
+        assert_eq!(ImeRequest::Disable.without_ime(), Ok(()));
+    }
 
     #[test]
     fn ime_initial_request_caps_match() {

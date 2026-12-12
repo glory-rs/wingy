@@ -18,8 +18,8 @@ use wingy::keyboard::{Key, ModifiersState, NamedKey};
 #[cfg(web_platform)]
 use wingy::platform::web::WindowAttributesWeb;
 use wingy::window::{
-    ImeCapabilities, ImeEnableRequest, ImeHint, ImePurpose, ImeRequest, ImeRequestData,
-    ImeSurroundingText, Window, WindowAttributes, WindowId,
+    ImeHint, ImePurpose, ImeRequest, ImeRequestData, ImeSurroundingText, Window, WindowAttributes,
+    WindowId,
 };
 
 #[path = "util/fill.rs"]
@@ -83,19 +83,7 @@ impl ApplicationHandler for App {
         let surface = Surface::new(&context, window).expect("failed creating surface");
         self.surface = Some(surface);
 
-        // Allow IME out of the box.
-        let enable_request = ImeEnableRequest::new(
-            ImeCapabilities::new()
-                .with_hint_and_purpose()
-                .with_cursor_area()
-                .with_surrounding_text(),
-            self.get_ime_update(),
-        )
-        .unwrap();
-        let enable_ime = ImeRequest::Enable(enable_request);
-
-        // Initial update
-        self.window().request_ime_update(enable_ime).unwrap();
+        self.set_ime_enabled(true);
     }
 
     fn window_event(&mut self, event_loop: &dyn ActiveEventLoop, _: WindowId, event: WindowEvent) {
@@ -161,7 +149,9 @@ impl ApplicationHandler for App {
 impl App {
     fn handle_key_pressed(&mut self, event: wingy::event::KeyEvent, mods: ModifiersState) {
         match event.key_without_modifiers.as_ref() {
-            Key::Character("i") if mods == ModifiersState::CONTROL => self.toggle_ime(),
+            Key::Character("i") if mods == ModifiersState::CONTROL => {
+                self.set_ime_enabled(!self.input_state.ime_enabled)
+            }
             Key::Character("p") if mods == ModifiersState::CONTROL => {
                 self.input_state.purpose = match self.input_state.purpose {
                     ImePurpose::Normal => ImePurpose::Password,
@@ -269,30 +259,18 @@ impl App {
         }
     }
 
-    fn toggle_ime(&mut self) {
-        let enable = !self.input_state.ime_enabled;
-
-        if enable {
-            let enable_request = ImeEnableRequest::new(
-                ImeCapabilities::new()
-                    .with_hint_and_purpose()
-                    .with_cursor_area()
-                    .with_surrounding_text(),
-                self.get_ime_update(),
-            )
-            .unwrap();
-            self.window()
-                .request_ime_update(ImeRequest::Enable(enable_request))
-                .unwrap();
+    fn set_ime_enabled(&mut self, enable: bool) {
+        let request = if enable {
+            ImeRequest::Enable(self.get_ime_update().into())
         } else {
-            self.window()
-                .request_ime_update(ImeRequest::Disable)
-                .expect("disable can not fail");
+            ImeRequest::Disable
         };
-
+        if let Err(err) = self.window().request_ime_update(request) {
+            error!("IME request failed: {err}");
+            return;
+        }
         self.input_state.ime_enabled = enable;
-
-        info!("IME enabled now {}", self.input_state.ime_enabled);
+        info!("IME enabled now {enable}");
     }
 
     fn get_ime_update(&self) -> ImeRequestData {
@@ -393,7 +371,7 @@ Use CTRL+h to cycle content hint permutations.
     let app = App {
         surface: None,
         input_state: TextInputState {
-            ime_enabled: true,
+            ime_enabled: false,
             contents: String::new(),
             purpose: ImePurpose::Normal,
             // While we don't show text and thus we use ImeHint::HIDDEN
