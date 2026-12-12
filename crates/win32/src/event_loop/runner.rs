@@ -49,6 +49,7 @@ pub(crate) struct EventLoopRunner {
 
     // The event loop's win32 handles
     pub(super) thread_msg_target: HWND,
+    pub(super) tasks: Arc<super::ThreadTasks>,
 
     // Setting this will ensure pump_events will return to the external
     // loop asap. E.g. set after each RedrawRequested to ensure pump_events
@@ -135,6 +136,7 @@ impl EventLoopRunner {
         Self {
             thread_id,
             thread_msg_target,
+            tasks: Arc::new(super::ThreadTasks::new()),
             interrupt_msg_dispatch: Cell::new(false),
             runner_state: Cell::new(RunnerState::Uninitialized),
             control_flow: Cell::new(ControlFlow::default()),
@@ -281,6 +283,7 @@ impl EventLoopRunner {
         let Self {
             thread_id: _,
             thread_msg_target: _,
+            tasks: _,
             interrupt_msg_dispatch,
             runner_state,
             panic_error,
@@ -383,6 +386,7 @@ impl EventLoopRunner {
         EventLoopThreadExecutor {
             thread_id: self.thread_id,
             target_window: self.thread_msg_target,
+            tasks: Arc::downgrade(&self.tasks),
         }
     }
 }
