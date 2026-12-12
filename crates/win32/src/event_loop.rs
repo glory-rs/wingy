@@ -291,7 +291,6 @@ impl EventLoop {
 
         self.runner.loop_destroyed();
         self.runner.data_transfer().flush_clipboard_blocking();
-        self.runner.tasks.close();
 
         self.runner.reset_runner();
 
@@ -324,7 +323,6 @@ impl EventLoop {
         if let Some(code) = self.runner.exit_code() {
             self.runner.loop_destroyed();
             self.runner.data_transfer().flush_clipboard_blocking();
-            self.runner.tasks.close();
 
             // Immediately reset the internal state for the loop to allow
             // the loop to be run more than once.
@@ -930,6 +928,7 @@ fn wait_for_messages_impl(
 #[derive(Debug)]
 pub(crate) struct EventLoopThreadExecutor {
     tasks: std::sync::Weak<ThreadTasks>,
+    generation: usize,
     thread_id: u32,
     target_window: HWND,
 }
@@ -956,10 +955,7 @@ impl EventLoopThreadExecutor {
         function: impl FnOnce() + Send + 'static,
     ) -> std::io::Result<()> {
         if self.in_event_loop_thread() {
-            self.tasks
-                .upgrade()
-                .ok_or(std::io::ErrorKind::BrokenPipe)?
-                .check_open()?;
+            self.check_open()?;
             function();
             Ok(())
         } else {
@@ -967,17 +963,24 @@ impl EventLoopThreadExecutor {
         }
     }
 
+    pub(super) fn check_open(&self) -> std::io::Result<()> {
+        self.tasks
+            .upgrade()
+            .ok_or(std::io::ErrorKind::BrokenPipe)?
+            .check_open(self.generation)
+    }
+
     /// Always enqueue, including when the owner must follow earlier work.
     pub(super) fn post(&self, function: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
         let tasks = self.tasks.upgrade().ok_or(std::io::ErrorKind::BrokenPipe)?;
-        tasks.post(function, || {
-            post_wakeup(self.target_window, EXEC_MSG_ID.get())
+        tasks.post(self.generation, function, || {
+            post_wakeup(self.target_window, EXEC_MSG_ID.get(), self.generation)
         })
     }
 }
 
-fn post_wakeup(target: HWND, msg: u32) -> std::io::Result<()> {
-    if unsafe { PostMessageW(target, msg, 0, 0) } == 0 {
+fn post_wakeup(target: HWND, msg: u32, generation: usize) -> std::io::Result<()> {
+    if unsafe { PostMessageW(target, msg, generation, 0) } == 0 {
         Err(std::io::Error::last_os_error())
     } else {
         Ok(())
@@ -994,7 +997,7 @@ unsafe impl Sync for EventLoopProxy {}
 
 impl EventLoopProxyProvider for EventLoopProxy {
     fn wake_up(&self) {
-        if let Err(error) = post_wakeup(self.target_window, USER_EVENT_MSG_ID.get()) {
+        if let Err(error) = post_wakeup(self.target_window, USER_EVENT_MSG_ID.get(), 0) {
             tracing::warn!("Failed to wake event loop: {error}");
         }
     }
@@ -2824,7 +2827,7 @@ unsafe extern "system" fn thread_event_target_callback(
             0
         }
         _ if msg == EXEC_MSG_ID.get() => {
-            userdata.event_loop_runner.tasks.run_next();
+            userdata.event_loop_runner.tasks.run_next(wparam);
             0
         }
         _ => unsafe { DefWindowProcW(window, msg, wparam, lparam) },

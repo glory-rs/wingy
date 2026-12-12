@@ -283,7 +283,7 @@ impl EventLoopRunner {
         let Self {
             thread_id: _,
             thread_msg_target: _,
-            tasks: _,
+            tasks,
             interrupt_msg_dispatch,
             runner_state,
             panic_error,
@@ -299,6 +299,7 @@ impl EventLoopRunner {
             pending_source_drag_cleanup,
         } = self;
         interrupt_msg_dispatch.set(false);
+        tasks.reset();
         runner_state.set(RunnerState::Uninitialized);
         panic_error.set(None);
         exit.set(None);
@@ -387,6 +388,7 @@ impl EventLoopRunner {
             thread_id: self.thread_id,
             target_window: self.thread_msg_target,
             tasks: Arc::downgrade(&self.tasks),
+            generation: self.tasks.generation(),
         }
     }
 }

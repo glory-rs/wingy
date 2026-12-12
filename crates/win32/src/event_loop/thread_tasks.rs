@@ -5,50 +5,82 @@ use std::sync::Mutex;
 type Task = Box<dyn FnOnce() + Send>;
 
 /// The event loop owns queued closures. Win32 messages carry no pointers.
-pub(super) struct ThreadTasks(Mutex<Option<VecDeque<Task>>>);
+pub(super) struct ThreadTasks(Mutex<State>);
+
+struct State {
+    generation: usize,
+    queue: Option<VecDeque<Task>>,
+}
+
+impl State {
+    fn queue(&mut self, generation: usize) -> io::Result<&mut VecDeque<Task>> {
+        if generation != self.generation {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
+        self.queue
+            .as_mut()
+            .ok_or_else(|| io::ErrorKind::BrokenPipe.into())
+    }
+}
 
 impl ThreadTasks {
     pub(super) fn new() -> Self {
-        Self(Mutex::new(Some(VecDeque::new())))
+        Self(Mutex::new(State {
+            generation: 0,
+            queue: Some(VecDeque::new()),
+        }))
     }
 
-    pub(super) fn check_open(&self) -> io::Result<()> {
-        if self.0.lock().unwrap().is_some() {
-            Ok(())
-        } else {
-            Err(io::ErrorKind::BrokenPipe.into())
-        }
+    pub(super) fn generation(&self) -> usize {
+        self.0.lock().unwrap().generation
+    }
+
+    pub(super) fn check_open(&self, generation: usize) -> io::Result<()> {
+        self.0.lock().unwrap().queue(generation).map(|_| ())
     }
 
     pub(super) fn post(
         &self,
+        generation: usize,
         task: impl FnOnce() + Send + 'static,
         wake: impl FnOnce() -> io::Result<()>,
     ) -> io::Result<()> {
         // PostMessageW never waits for the receiver. Hold the lock through posting
         // so the receiver cannot consume the wake before the task is visible.
         let mut guard = self.0.lock().unwrap();
-        let queue = guard.as_mut().ok_or(io::ErrorKind::BrokenPipe)?;
+        let queue = guard.queue(generation)?;
         wake()?;
         queue.push_back(Box::new(task));
         Ok(())
     }
 
-    pub(super) fn run_next(&self) {
+    pub(super) fn run_next(&self, generation: usize) {
         let task = self
             .0
             .lock()
             .unwrap()
-            .as_mut()
+            .queue(generation)
+            .ok()
             .and_then(VecDeque::pop_front);
         if let Some(task) = task {
             task();
         }
     }
 
+    // Windows from the previous run must not post into the next one. Already
+    // queued Win32 wakeups also carry the generation that owns their task.
+    pub(super) fn reset(&self) {
+        let pending = {
+            let mut state = self.0.lock().unwrap();
+            state.generation = state.generation.wrapping_add(1);
+            state.queue.replace(VecDeque::new())
+        };
+        drop(pending);
+    }
+
     pub(super) fn close(&self) {
         // Captures may schedule more work in Drop. Release the mutex first.
-        let pending = self.0.lock().unwrap().take();
+        let pending = self.0.lock().unwrap().queue.take();
         drop(pending);
     }
 }
@@ -81,19 +113,52 @@ mod tests {
         };
 
         tasks
-            .post(never_run(), || Err(io::ErrorKind::WouldBlock.into()))
+            .post(0, never_run(), || Err(io::ErrorKind::WouldBlock.into()))
             .unwrap_err();
         assert_eq!(dropped.load(Ordering::SeqCst), 1);
-        tasks.run_next();
-        tasks.post(never_run(), || Ok(())).unwrap();
+        tasks.run_next(0);
+        tasks.post(0, never_run(), || Ok(())).unwrap();
         tasks.close();
         assert_eq!(dropped.load(Ordering::SeqCst), 2);
         tasks
-            .post(never_run(), || panic!("woke closed loop"))
+            .post(0, never_run(), || panic!("woke closed loop"))
             .unwrap_err();
-        tasks.run_next();
+        tasks.run_next(0);
         tasks.close();
         assert_eq!(dropped.load(Ordering::SeqCst), 3);
+    }
+
+    #[test]
+    fn next_run_discards_old_work_and_rejects_stale_wakes_and_windows() {
+        let tasks = ThreadTasks::new();
+        let old = tasks.generation();
+        let dropped = Arc::new(AtomicUsize::new(0));
+        let capture = Capture(dropped.clone());
+        tasks.post(old, move || drop(capture), || Ok(())).unwrap();
+        tasks.reset();
+        assert_eq!(dropped.load(Ordering::SeqCst), 1);
+        tasks.check_open(old).unwrap_err();
+        tasks
+            .post(old, || {}, || panic!("stale window posted a wake"))
+            .unwrap_err();
+
+        let next = tasks.generation();
+        tasks.check_open(next).unwrap();
+        let executed = Arc::new(AtomicUsize::new(0));
+        let count = executed.clone();
+        tasks
+            .post(
+                next,
+                move || {
+                    count.fetch_add(1, Ordering::SeqCst);
+                },
+                || Ok(()),
+            )
+            .unwrap();
+        tasks.run_next(old);
+        assert_eq!(executed.load(Ordering::SeqCst), 0);
+        tasks.run_next(next);
+        assert_eq!(executed.load(Ordering::SeqCst), 1);
     }
 
     #[test]
@@ -105,17 +170,18 @@ mod tests {
             let count = count.clone();
             tasks
                 .post(
+                    0,
                     move || {
                         assert_eq!(count.fetch_add(1, Ordering::SeqCst), expected);
-                        nested.check_open().unwrap();
+                        nested.check_open(0).unwrap();
                     },
                     || Ok(()),
                 )
                 .unwrap();
         }
-        tasks.run_next();
-        tasks.run_next();
-        tasks.run_next();
+        tasks.run_next(0);
+        tasks.run_next(0);
+        tasks.run_next(0);
         assert_eq!(count.load(Ordering::SeqCst), 2);
     }
 }

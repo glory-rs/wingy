@@ -1160,6 +1160,11 @@ impl CoreWindow for Window {
     fn request_ime_update(&self, request: ImeRequest) -> Result<(), ImeRequestError> {
         let window = self.window;
         let state = self.window_state.clone();
+        if self.thread_executor.in_event_loop_thread() {
+            self.thread_executor
+                .check_open()
+                .map_err(|_| ImeRequestError::DispatchFailed)?;
+        }
         let inline = self.window_state_lock().ime_dispatch.submit(
             request,
             self.thread_executor.in_event_loop_thread(),
