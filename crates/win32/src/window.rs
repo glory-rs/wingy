@@ -742,21 +742,24 @@ impl CoreWindow for Window {
         let window_state = Arc::clone(&self.window_state);
         let (tx, rx) = channel();
 
-        self.thread_executor.execute_in_thread(move || {
-            let _ = &window;
-            let result = window_state
-                .lock()
-                .unwrap()
-                .mouse
-                .set_cursor_flags(window.hwnd(), |f| {
-                    f.set(CursorFlags::GRABBED, mode != CursorGrabMode::None);
-                    f.set(CursorFlags::LOCKED, mode == CursorGrabMode::Locked);
-                })
-                .map_err(|err| os_error!(err).into());
-            let _ = tx.send(result);
-        });
+        self.thread_executor
+            .try_execute_in_thread(move || {
+                let _ = &window;
+                let result = window_state
+                    .lock()
+                    .unwrap()
+                    .mouse
+                    .set_cursor_flags(window.hwnd(), |f| {
+                        f.set(CursorFlags::GRABBED, mode != CursorGrabMode::None);
+                        f.set(CursorFlags::LOCKED, mode == CursorGrabMode::Locked);
+                    })
+                    .map_err(|err| os_error!(err).into());
+                let _ = tx.send(result);
+            })
+            .map_err(|err| os_error!(err))?;
 
-        rx.recv().unwrap()
+        rx.recv()
+            .map_err(|_| os_error!(io::Error::from(io::ErrorKind::BrokenPipe)))?
     }
 
     fn set_cursor_visible(&self, visible: bool) {
@@ -774,7 +777,7 @@ impl CoreWindow for Window {
                 .map_err(|e| e.to_string());
             let _ = tx.send(result);
         });
-        rx.recv().unwrap().ok();
+        let _ = rx.recv();
     }
 
     fn scale_factor(&self) -> f64 {

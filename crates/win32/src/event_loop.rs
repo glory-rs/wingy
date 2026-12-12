@@ -1,6 +1,7 @@
 #![allow(non_snake_case)]
 
 mod runner;
+mod thread_tasks;
 
 use std::cell::Cell;
 use std::ffi::c_void;
@@ -12,6 +13,7 @@ use std::time::{Duration, Instant};
 use std::{fmt, mem, panic, ptr};
 
 use dpi::{PhysicalPosition, PhysicalSize};
+use thread_tasks::ThreadTasks;
 use windows_sys::Win32::Foundation::{
     FALSE, GetLastError, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, S_OK, WAIT_FAILED, WPARAM,
 };
@@ -289,6 +291,7 @@ impl EventLoop {
 
         self.runner.loop_destroyed();
         self.runner.data_transfer().flush_clipboard_blocking();
+        self.runner.tasks.close();
 
         self.runner.reset_runner();
 
@@ -321,6 +324,7 @@ impl EventLoop {
         if let Some(code) = self.runner.exit_code() {
             self.runner.loop_destroyed();
             self.runner.data_transfer().flush_clipboard_blocking();
+            self.runner.tasks.close();
 
             // Immediately reset the internal state for the loop to allow
             // the loop to be run more than once.
@@ -448,6 +452,7 @@ impl EventLoopProvider for EventLoop {
 impl Drop for EventLoop {
     fn drop(&mut self) {
         self.runner.data_transfer().flush_clipboard_blocking();
+        self.runner.tasks.close();
 
         unsafe {
             DestroyWindow(self.runner.thread_msg_target);
@@ -924,6 +929,7 @@ fn wait_for_messages_impl(
 
 #[derive(Debug)]
 pub(crate) struct EventLoopThreadExecutor {
+    tasks: std::sync::Weak<ThreadTasks>,
     thread_id: u32,
     target_window: HWND,
 }
@@ -938,43 +944,37 @@ impl EventLoopThreadExecutor {
         self.thread_id == cur_thread_id
     }
 
-    /// Executes a function in the event loop thread. If we're already in the event loop thread,
-    /// we just call the function directly.
-    ///
-    /// The `Inserted` can be used to inject a `WindowState` for the callback to use. The state is
-    /// removed automatically if the callback receives a `WM_CLOSE` message for the window.
-    ///
-    /// Note that if you are using this to change some property of a window and updating
-    /// `WindowState` then you should call this within the lock of `WindowState`. Otherwise the
-    /// events may be sent to the other thread in different order to the one in which you set
-    /// `WindowState`, leaving them out of sync.
-    ///
-    /// Note that we use a FnMut instead of a FnOnce because we're too lazy to create an equivalent
-    /// to the unstable FnBox.
-    pub(super) fn execute_in_thread<F>(&self, mut function: F)
-    where
-        F: FnMut() + Send + 'static,
-    {
-        unsafe {
-            if self.in_event_loop_thread() {
-                function();
-            } else {
-                // We double-box because the first box is a fat pointer.
-                let boxed2: ThreadExecFn = Box::new(Box::new(function));
+    /// Run immediately on the event thread or enqueue work in posting order.
+    pub(super) fn execute_in_thread(&self, function: impl FnOnce() + Send + 'static) {
+        if let Err(error) = self.try_execute_in_thread(function) {
+            tracing::warn!("Failed to schedule event loop task: {error}");
+        }
+    }
 
-                let raw = Box::into_raw(boxed2);
-
-                let res = PostMessageW(self.target_window, EXEC_MSG_ID.get(), raw as usize, 0);
-                assert!(
-                    res != false.into(),
-                    "PostMessage failed; is the messages queue full?"
-                );
-            }
+    pub(super) fn try_execute_in_thread(
+        &self,
+        function: impl FnOnce() + Send + 'static,
+    ) -> std::io::Result<()> {
+        let tasks = self.tasks.upgrade().ok_or(std::io::ErrorKind::BrokenPipe)?;
+        if self.in_event_loop_thread() {
+            tasks.check_open()?;
+            function();
+            Ok(())
+        } else {
+            tasks.post(function, || {
+                post_wakeup(self.target_window, EXEC_MSG_ID.get())
+            })
         }
     }
 }
 
-type ThreadExecFn = Box<Box<dyn FnMut()>>;
+fn post_wakeup(target: HWND, msg: u32) -> std::io::Result<()> {
+    if unsafe { PostMessageW(target, msg, 0, 0) } == 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
 
 #[derive(Debug)]
 pub struct EventLoopProxy {
@@ -986,7 +986,9 @@ unsafe impl Sync for EventLoopProxy {}
 
 impl EventLoopProxyProvider for EventLoopProxy {
     fn wake_up(&self) {
-        unsafe { PostMessageW(self.target_window, USER_EVENT_MSG_ID.get(), 0, 0) };
+        if let Err(error) = post_wakeup(self.target_window, USER_EVENT_MSG_ID.get()) {
+            tracing::warn!("Failed to wake event loop: {error}");
+        }
     }
 }
 
@@ -2814,8 +2816,7 @@ unsafe extern "system" fn thread_event_target_callback(
             0
         }
         _ if msg == EXEC_MSG_ID.get() => {
-            let mut function: ThreadExecFn = unsafe { Box::from_raw(wparam as *mut _) };
-            function();
+            userdata.event_loop_runner.tasks.run_next();
             0
         }
         _ => unsafe { DefWindowProcW(window, msg, wparam, lparam) },
