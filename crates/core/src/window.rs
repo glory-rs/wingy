@@ -1299,7 +1299,7 @@ pub trait Window: Any + Send + Sync + fmt::Debug {
     /// // Clear previous state by switching off IME
     /// window
     ///     .request_ime_update(ImeRequest::Disable)
-    ///     .expect("Disable cannot fail");
+    ///     .expect("failed to disable IME");
     ///
     /// let data = ImeRequestData::default()
     ///     .with_hint_and_purpose(ImeHint::NONE, ImePurpose::Normal)
@@ -1316,7 +1316,7 @@ pub trait Window: Any + Send + Sync + fmt::Debug {
     /// // Switch off IME
     /// window
     ///     .request_ime_update(ImeRequest::Disable)
-    ///     .expect("Disable cannot fail");
+    ///     .expect("failed to disable IME");
     /// # }
     /// ```
     fn request_ime_update(&self, request: ImeRequest) -> Result<(), ImeRequestError> {
