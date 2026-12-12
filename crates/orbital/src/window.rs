@@ -175,10 +175,6 @@ impl CoreWindow for Window {
         WindowId::from_raw(self.window_socket.fd())
     }
 
-    fn ime_capabilities(&self) -> Option<window::ImeCapabilities> {
-        None
-    }
-
     #[inline]
     fn primary_monitor(&self) -> Option<CoreMonitorHandle> {
         None
@@ -405,10 +401,6 @@ impl CoreWindow for Window {
 
     #[inline]
     fn set_window_icon(&self, _window_icon: Option<wingy_core::icon::Icon>) {}
-
-    fn request_ime_update(&self, _: window::ImeRequest) -> Result<(), window::ImeRequestError> {
-        Err(window::ImeRequestError::NotSupported)
-    }
 
     #[inline]
     fn focus_window(&self) {}
