@@ -955,16 +955,24 @@ impl EventLoopThreadExecutor {
         &self,
         function: impl FnOnce() + Send + 'static,
     ) -> std::io::Result<()> {
-        let tasks = self.tasks.upgrade().ok_or(std::io::ErrorKind::BrokenPipe)?;
         if self.in_event_loop_thread() {
-            tasks.check_open()?;
+            self.tasks
+                .upgrade()
+                .ok_or(std::io::ErrorKind::BrokenPipe)?
+                .check_open()?;
             function();
             Ok(())
         } else {
-            tasks.post(function, || {
-                post_wakeup(self.target_window, EXEC_MSG_ID.get())
-            })
+            self.post(function)
         }
+    }
+
+    /// Always enqueue, including when the owner must follow earlier work.
+    pub(super) fn post(&self, function: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+        let tasks = self.tasks.upgrade().ok_or(std::io::ErrorKind::BrokenPipe)?;
+        tasks.post(function, || {
+            post_wakeup(self.target_window, EXEC_MSG_ID.get())
+        })
     }
 }
 

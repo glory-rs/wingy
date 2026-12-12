@@ -67,7 +67,7 @@ use crate::definitions::{
 use crate::dpi::{dpi_to_scale_factor, enable_non_client_dpi_scaling, hwnd_dpi};
 use crate::event_loop::{self, ActiveEventLoop, DESTROY_MSG_ID, Event, EventLoopRunner};
 use crate::icon::{IconType, WinCursor};
-use crate::ime::ImeContext;
+use crate::ime::{ImeCommand, ImeContext};
 use crate::keyboard::KeyEventBuilder;
 use crate::monitor::MonitorHandle;
 use crate::window_state::{CursorFlags, SavedWindow, WindowFlags, WindowState};
@@ -88,6 +88,43 @@ unsafe impl Sync for SyncWindowHandle {}
 impl SyncWindowHandle {
     fn hwnd(&self) -> HWND {
         self.0
+    }
+}
+
+fn apply_ime(window: SyncWindowHandle, state: &Mutex<WindowState>, command: ImeCommand) {
+    {
+        let mut state = state.lock().unwrap();
+        state.ime_capabilities = command.capabilities;
+        state.ime_dispatch.applied = command.revision;
+    }
+
+    // IMM may synchronously re-enter the window procedure.
+    let hwnd = window.hwnd();
+    let data = match &command.request {
+        ImeRequest::Enable(enable) => {
+            unsafe { ImeContext::set_ime_allowed(hwnd, true) };
+            enable.request_data()
+        }
+        ImeRequest::Update(data) => data,
+        ImeRequest::Disable => {
+            unsafe { ImeContext::set_ime_allowed(hwnd, false) };
+            return;
+        }
+        _ => return,
+    };
+    if let Some((spot, size)) = data.cursor_area {
+        if !command.capabilities.is_some_and(|caps| caps.cursor_area()) {
+            warn!("discarding IME cursor area update without capability enabled.");
+            return;
+        }
+        let scale_factor = {
+            let state = state.lock().unwrap();
+            if state.ime_dispatch.applied != command.revision {
+                return;
+            }
+            state.scale_factor
+        };
+        unsafe { ImeContext::current(hwnd).set_ime_cursor_area(spot, size, scale_factor) };
     }
 }
 
@@ -1117,62 +1154,23 @@ impl CoreWindow for Window {
     }
 
     fn ime_capabilities(&self) -> Option<ImeCapabilities> {
-        self.window_state.lock().unwrap().ime_capabilities
+        self.window_state_lock().ime_dispatch.accepted
     }
 
     fn request_ime_update(&self, request: ImeRequest) -> Result<(), ImeRequestError> {
-        // NOTE: this is racy way of doing this, but unless we remove the `Send` from the `Window`
-        // we can not do much about that.
-        let cap = self.window_state.lock().unwrap().ime_capabilities;
-        match &request {
-            ImeRequest::Enable(..) if cap.is_some() => return Err(ImeRequestError::AlreadyEnabled),
-            ImeRequest::Update(_) if cap.is_none() => return Err(ImeRequestError::NotEnabled),
-            ImeRequest::Enable(..) | ImeRequest::Update(_) | ImeRequest::Disable => (),
-            _ => return Err(ImeRequestError::NotSupported),
-        }
-
         let window = self.window;
         let state = self.window_state.clone();
-        self.thread_executor.execute_in_thread(move || unsafe {
-            let hwnd = window.hwnd();
-            let mut state = state.lock().unwrap();
-            let (capabilities, request_data) = match &request {
-                ImeRequest::Enable(enable) => {
-                    let capabilities = *enable.capabilities();
-                    state.ime_capabilities = Some(capabilities);
-                    ImeContext::set_ime_allowed(hwnd, true);
-                    (capabilities, enable.request_data())
-                }
-                ImeRequest::Update(request_data) => {
-                    if let Some(capabilities) = state.ime_capabilities {
-                        (capabilities, request_data)
-                    } else {
-                        warn!("ime update without IME enabled.");
-                        return;
-                    }
-                }
-                ImeRequest::Disable => {
-                    state.ime_capabilities = None;
-                    ImeContext::set_ime_allowed(window.hwnd(), false);
-                    return;
-                }
-                _ => return,
-            };
-
-            if let Some((spot, size)) = request_data.cursor_area {
-                if capabilities.cursor_area() {
-                    let scale_factor = state.scale_factor;
-                    ImeContext::current(window.hwnd()).set_ime_cursor_area(
-                        spot,
-                        size,
-                        scale_factor,
-                    );
-                } else {
-                    warn!("discarding IME cursor area update without capability enabled.");
-                }
-            }
-        });
-
+        let inline = self.window_state_lock().ime_dispatch.submit(
+            request,
+            self.thread_executor.in_event_loop_thread(),
+            |command| {
+                self.thread_executor
+                    .post(move || apply_ime(window, &state, command))
+            },
+        )?;
+        if let Some(command) = inline {
+            apply_ime(window, &self.window_state, command);
+        }
         Ok(())
     }
 

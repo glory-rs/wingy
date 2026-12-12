@@ -67,6 +67,7 @@ pub(crate) struct WindowState {
     pub positioner: WindowPositioner,
 
     pub ime_state: ImeState,
+    pub ime_dispatch: crate::ime::ImeDispatch,
     pub ime_capabilities: Option<ImeCapabilities>,
 
     // Used by WM_NCACTIVATE, WM_SETFOCUS and WM_KILLFOCUS
@@ -214,6 +215,7 @@ impl WindowState {
 
             ime_state: ImeState::Disabled,
             ime_capabilities: None,
+            ime_dispatch: Default::default(),
 
             is_active: false,
             is_focused: false,

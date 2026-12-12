@@ -2028,6 +2028,10 @@ impl ImeSurroundingText {
 }
 
 /// Request to send to IME.
+///
+/// On Windows, success means the operation was accepted. Native updates run in order
+/// on the event loop thread. [`Window::ime_capabilities`] returns the latest accepted
+/// capabilities, which may be ahead of the native IME.
 #[derive(Debug, PartialEq, Clone)]
 #[non_exhaustive]
 pub enum ImeRequest {
@@ -2047,7 +2051,8 @@ pub enum ImeRequest {
     Update(ImeRequestData),
     /// Disable the IME.
     ///
-    /// **The disable request can not fail**.
+    /// Disabling an already disabled or unsupported IME is a no-op. A platform may
+    /// report [`ImeRequestError::DispatchFailed`] if it cannot deliver a state change.
     Disable,
 }
 
@@ -2285,6 +2290,8 @@ impl ImeRequestData {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ImeRequestError {
+    /// The event loop could not accept this request. The previous state still applies.
+    DispatchFailed,
     /// IME is not yet enabled.
     NotEnabled,
     /// IME is already enabled.
@@ -2296,6 +2303,7 @@ pub enum ImeRequestError {
 impl fmt::Display for ImeRequestError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            ImeRequestError::DispatchFailed => write!(f, "could not dispatch IME request"),
             ImeRequestError::NotEnabled => write!(f, "ime is not enabled."),
             ImeRequestError::AlreadyEnabled => write!(f, "ime is already enabled."),
             ImeRequestError::NotSupported => write!(f, "ime is not supported."),
