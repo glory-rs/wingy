@@ -12,8 +12,62 @@ use windows_sys::Win32::UI::Input::Ime::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_IMMENABLED};
 use wingy_common::text::utf16_to_utf8_offset;
+use wingy_core::window::{ImeCapabilities, ImeRequest, ImeRequestError};
 
 use crate::HWND;
+
+/// The latest accepted request can be ahead of the event thread. Keep those
+/// capabilities separate from the ones visible to native IME callbacks.
+#[derive(Debug, Default)]
+pub(crate) struct ImeDispatch {
+    pub accepted: Option<ImeCapabilities>,
+    submitted: u64,
+    pub applied: u64,
+}
+
+#[derive(Debug)]
+pub(crate) struct ImeCommand {
+    pub request: ImeRequest,
+    pub capabilities: Option<ImeCapabilities>,
+    pub revision: u64,
+}
+
+impl ImeDispatch {
+    /// Validate and submit under the window lock. A rejected post commits nothing.
+    /// Inline execution is only safe if it cannot overtake a posted command.
+    pub fn submit(
+        &mut self,
+        request: ImeRequest,
+        on_owner: bool,
+        post: impl FnOnce(ImeCommand) -> std::io::Result<()>,
+    ) -> Result<Option<ImeCommand>, ImeRequestError> {
+        let capabilities = match &request {
+            ImeRequest::Enable(_) if self.accepted.is_some() => {
+                return Err(ImeRequestError::AlreadyEnabled);
+            }
+            ImeRequest::Enable(enable) => Some(*enable.capabilities()),
+            ImeRequest::Update(_) => Some(self.accepted.ok_or(ImeRequestError::NotEnabled)?),
+            ImeRequest::Disable if self.accepted.is_none() => return Ok(None),
+            ImeRequest::Disable => None,
+            _ => return Err(ImeRequestError::NotSupported),
+        };
+        let revision = self.submitted.wrapping_add(1);
+        let command = ImeCommand {
+            request,
+            capabilities,
+            revision,
+        };
+        let inline = if on_owner && self.submitted == self.applied {
+            Some(command)
+        } else {
+            post(command).map_err(|_| ImeRequestError::DispatchFailed)?;
+            None
+        };
+        self.submitted = revision;
+        self.accepted = capabilities;
+        Ok(inline)
+    }
+}
 
 pub struct ImeContext {
     hwnd: HWND,
@@ -164,5 +218,95 @@ impl ImeContext {
 impl Drop for ImeContext {
     fn drop(&mut self) {
         unsafe { ImmReleaseContext(self.hwnd, self.himc) };
+    }
+}
+
+#[cfg(test)]
+mod dispatch_tests {
+    use std::sync::Mutex;
+
+    use wingy_core::window::{ImeEnableRequest, ImeRequestData};
+
+    use super::*;
+
+    fn enable() -> ImeRequest {
+        ImeRequest::Enable(
+            ImeEnableRequest::new(ImeCapabilities::new(), ImeRequestData::default()).unwrap(),
+        )
+    }
+
+    #[test]
+    fn owner_does_not_overtake_pending_worker_requests() {
+        let dispatch = Mutex::new(ImeDispatch::default());
+        let pending = Mutex::new(Vec::new());
+        let post = |command| {
+            pending.lock().unwrap().push(command);
+            Ok(())
+        };
+        std::thread::scope(|scope| {
+            scope
+                .spawn(|| {
+                    let mut state = dispatch.lock().unwrap();
+                    assert!(state.submit(enable(), false, post).unwrap().is_none());
+                    assert!(
+                        state
+                            .submit(ImeRequest::Update(Default::default()), false, post)
+                            .unwrap()
+                            .is_none()
+                    );
+                })
+                .join()
+                .unwrap();
+        });
+        let mut state = dispatch.lock().unwrap();
+        assert_eq!(
+            state.submit(enable(), true, post).unwrap_err(),
+            ImeRequestError::AlreadyEnabled
+        );
+        assert!(
+            state
+                .submit(ImeRequest::Disable, true, post)
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(
+            state
+                .submit(ImeRequest::Update(Default::default()), false, post)
+                .unwrap_err(),
+            ImeRequestError::NotEnabled
+        );
+        let mut revisions = Vec::new();
+        for command in pending.into_inner().unwrap() {
+            state.applied = command.revision;
+            revisions.push((state.applied, command.capabilities.is_some()));
+        }
+        assert_eq!(revisions, [(1, true), (2, true), (3, false)]);
+        assert!(state.accepted.is_none());
+        assert!(
+            state
+                .submit(enable(), true, |_| panic!("idle owner should run inline"))
+                .unwrap()
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn failed_dispatch_leaves_request_retryable() {
+        let mut state = ImeDispatch::default();
+        let error = state
+            .submit(enable(), false, |_| {
+                Err(std::io::ErrorKind::BrokenPipe.into())
+            })
+            .unwrap_err();
+        assert_eq!(error, ImeRequestError::DispatchFailed);
+        assert!(state.accepted.is_none());
+        assert_eq!(
+            state
+                .submit(enable(), true, |_| unreachable!())
+                .unwrap()
+                .unwrap()
+                .revision,
+            1
+        );
     }
 }
