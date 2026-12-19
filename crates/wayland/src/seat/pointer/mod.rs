@@ -75,6 +75,13 @@ impl PointerHandler for WingyState {
                 None => continue,
             };
 
+            let drag_press = || {
+                seat_state
+                    .drag_press
+                    .get()
+                    .filter(|(window, _)| *window == window_id)
+                    .map(|(_, serial)| (seat.id(), serial))
+            };
             let scale_factor = window.scale_factor();
             let position: PhysicalPosition<f64> =
                 LogicalPosition::new(event.position.0, event.position.1).to_physical(scale_factor);
@@ -143,6 +150,7 @@ impl PointerHandler for WingyState {
                     pointer.wingy_data().data().inner.lock().unwrap().surface = Some(window_id);
                 }
                 PointerEventKind::Leave { .. } => {
+                    seat_state.drag_press.set(None);
                     window.pointer_left(Arc::downgrade(themed_pointer));
 
                     // Remove the active surface.
@@ -159,7 +167,7 @@ impl PointerHandler for WingyState {
                     );
                 }
                 PointerEventKind::Motion { .. } => {
-                    self.events_sink.push_window_event(
+                    self.events_sink.push_window_event_with_press(
                         WindowEvent::PointerMoved {
                             primary: true,
                             device_id: None,
@@ -167,6 +175,7 @@ impl PointerHandler for WingyState {
                             source: PointerSource::Mouse,
                         },
                         window_id,
+                        drag_press(),
                     );
                 }
                 ref kind @ PointerEventKind::Press { button, serial, .. }
@@ -184,6 +193,9 @@ impl PointerHandler for WingyState {
                         // For Gnome (Mutter) and possible others only the Press event serial must
                         // be logged!
                         seat_state.latest_input_serial.set(Some(serial));
+                        seat_state.drag_press.set(Some((window_id, serial)));
+                    } else {
+                        seat_state.drag_press.set(None);
                     }
 
                     let button = wayland_button_to_wingy(button);
@@ -192,7 +204,7 @@ impl PointerHandler for WingyState {
                     } else {
                         ElementState::Released
                     };
-                    self.events_sink.push_window_event(
+                    self.events_sink.push_window_event_with_press(
                         WindowEvent::PointerButton {
                             primary: true,
                             device_id: None,
@@ -202,6 +214,7 @@ impl PointerHandler for WingyState {
                             is_macos_activation_click: false,
                         },
                         window_id,
+                        drag_press(),
                     );
                 }
                 PointerEventKind::Axis {

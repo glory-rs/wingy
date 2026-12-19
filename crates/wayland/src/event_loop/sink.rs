@@ -2,6 +2,7 @@
 
 use std::vec::Drain;
 
+use sctk::reexports::client::backend::ObjectId;
 use wingy_core::event::{DeviceEvent, WindowEvent};
 use wingy_core::window::WindowId;
 
@@ -34,8 +35,20 @@ impl EventSink {
     /// Add new window event to a queue.
     #[inline]
     pub fn push_window_event(&mut self, event: WindowEvent, window_id: WindowId) {
-        self.window_events
-            .push(Event::WindowEvent { event, window_id });
+        self.push_window_event_with_press(event, window_id, None);
+    }
+
+    pub(crate) fn push_window_event_with_press(
+        &mut self,
+        event: WindowEvent,
+        window_id: WindowId,
+        drag_press: Option<(ObjectId, u32)>,
+    ) {
+        self.window_events.push(Event::WindowEvent {
+            event,
+            window_id,
+            drag_press,
+        });
     }
 
     #[inline]

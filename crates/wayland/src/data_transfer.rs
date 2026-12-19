@@ -1,5 +1,6 @@
 //! Types related to data transfer (drag-and-drop and clipboard).
 
+mod outgoing;
 use std::collections::hash_map::Entry;
 use std::ffi::OsStr;
 use std::io::{self, BufRead, Cursor, ErrorKind, Write};
@@ -599,6 +600,8 @@ pub struct DataTransferState {
     drags: HashMap<ObjectId, DragSession>,
     clipboards: HashMap<ObjectId, ClipboardSession>,
     primary_selections: HashMap<ObjectId, ClipboardSession>,
+    /// Present only while dispatching a pointer event from this press.
+    pub(crate) drag_press: Option<(ObjectId, u32)>,
     send_drag: Option<DragSource>,
     send_clipboard: Option<ClipboardSource>,
     send_primary_selection: Option<PrimarySelectionSource>,
@@ -841,6 +844,9 @@ impl DataSourceHandler for WingyState {
             return;
         };
 
+        if current_drag.notified {
+            return;
+        }
         let window_id = current_drag.window_id;
         let id = current_drag.data_transfer_id;
 
@@ -848,13 +854,14 @@ impl DataSourceHandler for WingyState {
             .push_window_event(WindowEvent::OutgoingDragCanceled { id }, window_id);
     }
 
-    fn dnd_dropped(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataSource) {
-        let Some(current_drag) = self.data_transfer_state.send_drag() else {
+    fn dnd_dropped(&mut self, _: &Connection, _: &QueueHandle<Self>, source: &WlDataSource) {
+        let Some(current_drag) = self.data_transfer_state.active_drag(source) else {
             return;
         };
 
         let window_id = current_drag.window_id;
         let id = current_drag.data_transfer_id;
+        current_drag.notified = true;
         let selected_action = current_drag.selected_action;
 
         self.events_sink.push_window_event(
@@ -866,23 +873,22 @@ impl DataSourceHandler for WingyState {
         );
     }
 
-    fn dnd_finished(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wayland_client::protocol::wl_data_source::WlDataSource,
-    ) {
-        self.data_transfer_state.clear_send_drag();
+    fn dnd_finished(&mut self, _: &Connection, _: &QueueHandle<Self>, source: &WlDataSource) {
+        self.data_transfer_state
+            .send_drag
+            .take_if(|drag| drag.data_source.inner() == source);
     }
 
     fn action(
         &mut self,
         _: &Connection,
         _: &QueueHandle<Self>,
-        _: &WlDataSource,
+        source: &WlDataSource,
         action: WlDndAction,
     ) {
-        self.data_transfer_state.set_target_drag_action(action);
+        if let Some(drag) = self.data_transfer_state.active_drag(source) {
+            drag.selected_action = action;
+        }
     }
 }
 
@@ -1183,6 +1189,7 @@ pub struct DragSource {
     data_source: SctkDragSource,
     data: Box<dyn DataTransferSend>,
     selected_action: WlDndAction,
+    notified: bool,
     window_id: WindowId,
     _icon: Option<Surface>,
 }
@@ -1200,6 +1207,7 @@ impl DragSource {
             data_source,
             data,
             selected_action: WlDndAction::None,
+            notified: false,
             window_id,
             _icon: icon,
         }
@@ -1215,6 +1223,17 @@ impl WingyState {
         action_mask: &[DndAction],
         icon: Option<DragIcon>,
     ) -> Result<DataTransferId, TransferError> {
+        if self.data_transfer_state.send_drag.is_some() {
+            return Err(TransferError::Failed);
+        }
+        let (data_device, serial) =
+            outgoing::take_press(source, self.data_transfer_state.drag_press.take(), |id| {
+                let seat = self.seats.get(id)?;
+                Some((seat.data_device()?, &seat.drag_press))
+            })
+            .ok_or(NotSupportedError::new(
+                "Drag requires a live press or motion event on the source window",
+            ))?;
         let dnd_actions = action_mask
             .iter()
             .copied()
@@ -1265,28 +1284,6 @@ impl WingyState {
             .lock()
             .unwrap();
 
-        const NO_POINTER_CAP: &str =
-            "Tried to initiate drag, but source window does not have the pointer capability";
-
-        let seat = window
-            .focused_seats()
-            // HACK: How do we get the correct seat for pointers here?
-            .find_map(|seat| {
-                self.seats
-                    .get(seat)
-                    .filter(|seat| seat.data_device().is_some())
-            })
-            .ok_or(NotSupportedError::new(NO_POINTER_CAP))?;
-        let data_device = seat
-            .data_device()
-            .ok_or(NotSupportedError::new(NO_POINTER_CAP))?;
-
-        let serial = seat
-            .pointer_data()
-            .ok_or(NotSupportedError::new(NO_POINTER_CAP))?
-            .latest_button_serial()
-            .unwrap_or_default();
-
         data_source.start_drag(
             data_device,
             window.window.wl_surface(),
@@ -1333,20 +1330,10 @@ impl DataTransferState {
         }
     }
 
-    fn send_drag(&self) -> Option<&DragSource> {
-        self.send_drag.as_ref()
-    }
-
-    fn set_target_drag_action(&mut self, action: WlDndAction) {
-        if let Some(source) = &mut self.send_drag {
-            source.selected_action = action;
-        }
-    }
-
-    /// Returns `true` if a drag operation was in progress, `false` if no drag operation was in
-    /// progress.
-    fn clear_send_drag(&mut self) -> bool {
-        self.send_drag.take().is_some()
+    fn active_drag(&mut self, source: &WlDataSource) -> Option<&mut DragSource> {
+        self.send_drag
+            .as_mut()
+            .filter(|drag| outgoing::active(drag.data_source.inner(), source, drag.notified))
     }
 }
 

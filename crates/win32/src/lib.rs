@@ -9,6 +9,7 @@
 mod util;
 mod dark_mode;
 mod data_transfer;
+pub use self::data_transfer::{ClipboardFormat, ClipboardReader, ClipboardSnapshot};
 mod definitions;
 mod dpi;
 mod event_loop;
