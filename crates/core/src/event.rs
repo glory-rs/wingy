@@ -185,6 +185,14 @@ pub enum WindowEvent {
         id: DataTransferId,
     },
 
+    /// The operating system could not complete an outgoing drag.
+    OutgoingDragFailed {
+        /// The ID returned from `start_drag`.
+        id: DataTransferId,
+        /// Native error code (an HRESULT on Windows).
+        code: i32,
+    },
+
     /// The window gained or lost focus.
     ///
     /// The parameter is true if the window has gained focus, and false if it has lost focus.

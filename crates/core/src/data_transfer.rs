@@ -92,7 +92,8 @@
 //!   where metadata is set, such as the icon that will be shown during the drag operation.
 //! - When the drag operation completes, the application receives
 //!   [`OutgoingDragDropped`](crate::event::WindowEvent::OutgoingDragDropped) with the resultant
-//!   action, or [`OutgoingDragCanceled`](crate::event::WindowEvent::OutgoingDragCanceled), and
+//!   action, [`OutgoingDragFailed`](crate::event::WindowEvent::OutgoingDragFailed) for an OS
+//!   failure, or [`OutgoingDragCanceled`](crate::event::WindowEvent::OutgoingDragCanceled), and
 //!   handles it appropriately. For example, if the drag was successful and the operation is
 //!   [`DndAction::Move`](crate::event_loop::DndAction::Move), then the application would delete the
 //!   source object, since the data has now been transferred somewhere else.

@@ -68,42 +68,13 @@ pub(crate) struct DataObject {
 
 impl DataObject {
     unsafe fn from_idataobject(data_obj: *const IDataObject) -> Result<Self, HRESULT> {
-        let mut data = HashMap::new();
-
-        if let Some(text) = unsafe { read_unicode_text(data_obj) }? {
-            data.insert(TypeHint::Plaintext, SendData::String(text));
+        let result = collect_formats(&ALL_FORMATS, usize::MAX, |format, remaining| unsafe {
+            read_format(data_obj, format, remaining)
+        });
+        if let Some((_, error)) = result.failures.first() {
+            return Err(*error);
         }
-
-        if let Some(uris) = unsafe { read_uri_list(data_obj) }? {
-            if !uris.is_empty() {
-                data.insert(TypeHint::UriList, SendData::Uris(uris));
-            }
-        }
-
-        if let Some(png) = unsafe { read_registered_format(data_obj, "PNG") }?
-            && !png.is_empty()
-        {
-            data.insert(
-                TypeHint::Image {
-                    extension_hint: Some("png"),
-                },
-                SendData::Bytes(png),
-            );
-        }
-
-        if let Some(mut svg) = unsafe { read_registered_format(data_obj, "image/svg+xml") }? {
-            svg.truncate(svg.iter().position(|&byte| byte == 0).unwrap_or(svg.len()));
-            if !svg.is_empty() {
-                data.insert(
-                    TypeHint::Image {
-                        extension_hint: Some("svg"),
-                    },
-                    SendData::Bytes(svg),
-                );
-            }
-        }
-
-        Ok(Self { data })
+        Ok(result.object)
     }
 
     fn resolve(&self, requested: TypeHint) -> Option<TypeHint> {
@@ -149,11 +120,17 @@ impl Drop for StgMedium {
     }
 }
 
-unsafe fn read_unicode_text(data_obj: *const IDataObject) -> Result<Option<String>, HRESULT> {
+unsafe fn read_unicode_text(
+    data_obj: *const IDataObject,
+    limit: usize,
+) -> Result<Option<String>, HRESULT> {
     let Some(medium) = unsafe { StgMedium::get(data_obj, CF_UNICODETEXT) }? else {
         return Ok(None);
     };
     let hglobal = medium.hglobal();
+    if unsafe { GlobalSize(hglobal) } > limit {
+        return Err(BUDGET_EXCEEDED);
+    }
 
     let ptr = unsafe { GlobalLock(hglobal) };
     if ptr.is_null() {
@@ -270,10 +247,16 @@ fn uri_to_file_path(uri: &str) -> Option<PathBuf> {
     Some(PathBuf::from(out))
 }
 
-unsafe fn read_uri_list(data_obj: *const IDataObject) -> Result<Option<Vec<String>>, HRESULT> {
+unsafe fn read_uri_list(
+    data_obj: *const IDataObject,
+    limit: usize,
+) -> Result<Option<Vec<String>>, HRESULT> {
     let Some(medium) = unsafe { StgMedium::get(data_obj, CF_HDROP) }? else {
         return Ok(None);
     };
+    if unsafe { GlobalSize(medium.hglobal()) } > limit {
+        return Err(BUDGET_EXCEEDED);
+    }
     let hdrop = medium.hglobal() as HDROP;
 
     // The second parameter (0xFFFFFFFF) instructs the function to return the item count.
@@ -303,6 +286,7 @@ unsafe fn read_uri_list(data_obj: *const IDataObject) -> Result<Option<Vec<Strin
 unsafe fn read_registered_format(
     data_obj: *const IDataObject,
     name: &str,
+    limit: usize,
 ) -> Result<Option<Vec<u8>>, HRESULT> {
     let format_name = util::encode_wide(name);
     let format = unsafe { RegisterClipboardFormatW(format_name.as_ptr()) };
@@ -314,6 +298,9 @@ unsafe fn read_registered_format(
         return Ok(None);
     };
     let hglobal = medium.hglobal();
+    if unsafe { GlobalSize(hglobal) } > limit {
+        return Err(BUDGET_EXCEEDED);
+    }
 
     let ptr = unsafe { GlobalLock(hglobal) };
     if ptr.is_null() {
@@ -915,7 +902,153 @@ pub(crate) fn ensure_ole_initialized() -> Result<(), OleInitError> {
     Ok(())
 }
 
+/// Win32 clipboard formats, read in the requested priority order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipboardFormat {
+    Text,
+    Files,
+    Png,
+    Svg,
+}
+const ALL_FORMATS: [ClipboardFormat; 4] = [
+    ClipboardFormat::Text,
+    ClipboardFormat::Files,
+    ClipboardFormat::Png,
+    ClipboardFormat::Svg,
+];
+const BUDGET_EXCEEDED: HRESULT = 0x8007007au32 as i32;
+impl ClipboardFormat {
+    fn hint(self) -> TypeHint {
+        match self {
+            Self::Text => TypeHint::Plaintext,
+            Self::Files => TypeHint::UriList,
+            Self::Png => TypeHint::Image {
+                extension_hint: Some("png"),
+            },
+            Self::Svg => TypeHint::Image {
+                extension_hint: Some("svg"),
+            },
+        }
+    }
+}
+unsafe fn read_format(
+    ptr: *const IDataObject,
+    format: ClipboardFormat,
+    limit: usize,
+) -> Result<Option<SendData>, HRESULT> {
+    Ok(match format {
+        ClipboardFormat::Text => unsafe { read_unicode_text(ptr, limit) }?.map(SendData::String),
+        ClipboardFormat::Files => unsafe { read_uri_list(ptr, limit) }?
+            .filter(|v| !v.is_empty())
+            .map(SendData::Uris),
+        ClipboardFormat::Png | ClipboardFormat::Svg => {
+            let svg = format == ClipboardFormat::Svg;
+            unsafe {
+                read_registered_format(ptr, if svg { "image/svg+xml" } else { "PNG" }, limit)
+            }?
+            .and_then(|mut data| {
+                if svg {
+                    data.truncate(data.iter().position(|&b| b == 0).unwrap_or(data.len()));
+                }
+                (!data.is_empty()).then_some(SendData::Bytes(data))
+            })
+        }
+    })
+}
+
+/// Owned immutable transfer. Missing formats have neither data nor a failure.
+#[derive(Debug)]
+pub struct ClipboardSnapshot {
+    id: DataTransferId,
+    object: DataObject,
+    failures: Vec<(ClipboardFormat, HRESULT)>,
+}
+impl ClipboardSnapshot {
+    /// Identity of this snapshot.
+    pub fn id(&self) -> DataTransferId {
+        self.id
+    }
+    /// Borrow the retained payload without re-opening the clipboard.
+    pub fn get(&self, format: ClipboardFormat) -> Option<&SendData> {
+        self.object.data.get(&format.hint())
+    }
+    /// Per-format HRESULTs. 0x8007007a indicates insufficient budget.
+    pub fn failures(&self) -> &[(ClipboardFormat, i32)] {
+        &self.failures
+    }
+}
+fn collect_formats(
+    formats: &[ClipboardFormat],
+    mut remaining: usize,
+    mut read: impl FnMut(ClipboardFormat, usize) -> Result<Option<SendData>, HRESULT>,
+) -> ClipboardSnapshot {
+    let mut result = ClipboardSnapshot {
+        id: next_data_transfer_id(),
+        object: DataObject::default(),
+        failures: Vec::new(),
+    };
+    for (index, &format) in formats.iter().enumerate() {
+        if formats[..index].contains(&format) {
+            continue;
+        }
+        match read(format, remaining) {
+            Ok(Some(data)) => {
+                let size = match &data {
+                    SendData::String(s) => s.len(),
+                    SendData::Uris(v) => v.iter().map(String::len).sum(),
+                    SendData::Bytes(v) => v.len(),
+                    _ => usize::MAX,
+                };
+                if size > remaining {
+                    result.failures.push((format, BUDGET_EXCEEDED));
+                    continue;
+                }
+                remaining -= size;
+                result.object.data.insert(format.hint(), data);
+            }
+            Ok(None) => {}
+            Err(hr) => result.failures.push((format, hr)),
+        }
+    }
+    result
+}
+
+/// Cache the most recent selective snapshot for this reader.
+#[derive(Default, Debug)]
+pub struct ClipboardReader {
+    last: Option<(u32, Vec<ClipboardFormat>, usize, Arc<ClipboardSnapshot>)>,
+}
+impl ClipboardReader {
+    /// Limit each native allocation before copying and the total retained payload.
+    pub fn snapshot(
+        &mut self,
+        formats: &[ClipboardFormat],
+        budget: usize,
+    ) -> Result<Arc<ClipboardSnapshot>, TransferError> {
+        let sequence = unsafe { GetClipboardSequenceNumber() };
+        if let Some((seq, requested, limit, data)) = &self.last
+            && sequence != 0
+            && sequence == *seq
+            && requested == formats
+            && *limit == budget
+        {
+            return Ok(data.clone());
+        }
+        let snapshot = Arc::new(with_clipboard(|ptr| {
+            collect_formats(formats, budget, |f, n| unsafe { read_format(ptr, f, n) })
+        })?);
+        if unsafe { GetClipboardSequenceNumber() } == sequence {
+            self.last = Some((sequence, formats.to_vec(), budget, snapshot.clone()));
+        }
+        Ok(snapshot)
+    }
+}
+
 fn snapshot_clipboard() -> Result<DataObject, TransferError> {
+    let data = with_clipboard(|ptr| unsafe { DataObject::from_idataobject(ptr) })?;
+    data.map_err(|hr| os_error!(format!("Clipboard read failed: 0x{hr:08x}")).into())
+}
+fn with_clipboard<T>(read: impl FnOnce(*mut IDataObject) -> T) -> Result<T, TransferError> {
     ensure_ole_initialized().map_err(|err| os_error!(err))?;
 
     let mut ptr: *mut c_void = std::ptr::null_mut();
@@ -925,12 +1058,12 @@ fn snapshot_clipboard() -> Result<DataObject, TransferError> {
     }
     let data_obj = ptr as *mut IDataObject;
 
-    let data = unsafe { DataObject::from_idataobject(data_obj) };
+    let data = read(data_obj);
 
     let release = unsafe { (*(*data_obj).cast::<IDataObjectVtbl>()).parent.Release };
     unsafe { release(data_obj as *mut IUnknown) };
 
-    data.map_err(|hr| os_error!(format!("Clipboard read failed: 0x{hr:08x}")).into())
+    Ok(data)
 }
 
 /// State for the single drag-and-drop transfer currently in flight (OLE guarantees at most one
@@ -2132,4 +2265,22 @@ mod tests {
         let fragment = std::str::from_utf8(&buf[start_fragment..end_fragment]).unwrap();
         assert_eq!(fragment, "<p>hi</p>");
     }
+}
+
+#[test]
+fn selective_snapshot_reads_once_and_retains_successes() {
+    use ClipboardFormat::*;
+    let mut calls = Vec::new();
+    let result = collect_formats(&[Text, Text, Svg, Files], 4, |f, n| {
+        calls.push((f, n));
+        match f {
+            Text => Ok(Some(SendData::String("abc".into()))),
+            Svg => Err(E_FAIL),
+            Files => Ok(Some(SendData::Uris(vec!["file:///a".into()]))),
+            Png => panic!("unrequested image read"),
+        }
+    });
+    assert_eq!(calls, [(Text, 4), (Svg, 1), (Files, 1)]);
+    assert_eq!(result.get(Text), Some(&SendData::String("abc".into())));
+    assert_eq!(result.failures(), [(Svg, E_FAIL), (Files, BUDGET_EXCEEDED)]);
 }
