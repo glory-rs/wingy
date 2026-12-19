@@ -15,6 +15,7 @@ use dpi::LogicalSize;
 use rustix::event::{PollFd, PollFlags};
 use rustix::pipe::{self, PipeFlags};
 use sctk::reexports::calloop_wayland_source::WaylandSource;
+use sctk::reexports::client::backend::ObjectId;
 use sctk::reexports::client::{Connection, QueueHandle, globals};
 use tracing::warn;
 use wingy_core::application::ApplicationHandler;
@@ -54,6 +55,7 @@ pub(crate) enum Event {
     WindowEvent {
         window_id: WindowId,
         event: WindowEvent,
+        drag_press: Option<(ObjectId, u32)>,
     },
     DeviceEvent {
         event: DeviceEvent,
@@ -334,6 +336,41 @@ impl EventLoop {
         self.single_iteration(app, cause);
     }
 
+    fn dispatch_queued_events(
+        &mut self,
+        buffer_sink: &mut EventSink,
+        app: &mut impl ApplicationHandler,
+    ) {
+        for event in buffer_sink.drain() {
+            match event {
+                Event::WindowEvent {
+                    window_id,
+                    event,
+                    drag_press,
+                } => {
+                    // Never send events for a window the event loop no longer manages: it
+                    // already got `Destroyed`, or its creation failed.
+                    if !self.with_state(|state| state.windows.get_mut().contains_key(&window_id)) {
+                        continue;
+                    }
+                    // A later event in the same Wayland batch may already have
+                    // replaced this press. Never infer its seat at dispatch time.
+                    let has_press = drag_press.is_some();
+                    if has_press {
+                        self.with_state(|state| state.data_transfer_state.drag_press = drag_press);
+                    }
+                    app.window_event(&self.active_event_loop, window_id, event);
+                    if has_press {
+                        self.with_state(|state| state.data_transfer_state.drag_press = None);
+                    }
+                }
+                Event::DeviceEvent { event } => {
+                    app.device_event(&self.active_event_loop, None, event)
+                }
+            }
+        }
+    }
+
     fn single_iteration<A: ApplicationHandler>(&mut self, app: &mut A, cause: StartCause) {
         // NOTE currently just indented to simplify the diff
 
@@ -452,39 +489,13 @@ impl EventLoop {
         self.with_state(|state| {
             buffer_sink.append(&mut state.window_events_sink.lock().unwrap());
         });
-        for event in buffer_sink.drain() {
-            match event {
-                Event::WindowEvent { window_id, event } => {
-                    // Never send events for a window the event loop no longer manages: it
-                    // already got `Destroyed`, or its creation failed.
-                    if self.with_state(|state| state.windows.get_mut().contains_key(&window_id)) {
-                        app.window_event(&self.active_event_loop, window_id, event)
-                    }
-                }
-                Event::DeviceEvent { event } => {
-                    app.device_event(&self.active_event_loop, None, event)
-                }
-            }
-        }
+        self.dispatch_queued_events(&mut buffer_sink, app);
 
         // Handle non-synthetic events.
         self.with_state(|state| {
             buffer_sink.append(&mut state.events_sink);
         });
-        for event in buffer_sink.drain() {
-            match event {
-                Event::WindowEvent { window_id, event } => {
-                    // Never send events for a window the event loop no longer manages: it
-                    // already got `Destroyed`, or its creation failed.
-                    if self.with_state(|state| state.windows.get_mut().contains_key(&window_id)) {
-                        app.window_event(&self.active_event_loop, window_id, event)
-                    }
-                }
-                Event::DeviceEvent { event } => {
-                    app.device_event(&self.active_event_loop, None, event)
-                }
-            }
-        }
+        self.dispatch_queued_events(&mut buffer_sink, app);
 
         // Data transfer per iteration bookkeeping
         self.with_state(|state| state.data_transfer_state.settle_drops());

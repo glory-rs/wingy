@@ -271,6 +271,10 @@ pub trait ActiveEventLoop: Any + fmt::Debug {
 
     /// Initiate a new drag-and-drop operation.
     ///
+    /// On Wayland, call this while handling a pointer press or a subsequent
+    /// pointer move on the source window. Only the originating seat's active
+    /// press authorizes a drag, and the press can be consumed only once.
+    ///
     /// See [`DataTransferSendBuilder`](crate::data_transfer::DataTransferSendBuilder) for how to
     /// create a new cross-platform data transfer, or [`DataTransferSend`] for a generic trait
     /// which can be implemented manually.

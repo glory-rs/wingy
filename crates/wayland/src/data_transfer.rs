@@ -600,6 +600,8 @@ pub struct DataTransferState {
     drags: HashMap<ObjectId, DragSession>,
     clipboards: HashMap<ObjectId, ClipboardSession>,
     primary_selections: HashMap<ObjectId, ClipboardSession>,
+    /// Present only while dispatching a pointer event from this press.
+    pub(crate) drag_press: Option<(ObjectId, u32)>,
     send_drag: Option<DragSource>,
     send_clipboard: Option<ClipboardSource>,
     send_primary_selection: Option<PrimarySelectionSource>,
@@ -1224,6 +1226,14 @@ impl WingyState {
         if self.data_transfer_state.send_drag.is_some() {
             return Err(TransferError::Failed);
         }
+        let (data_device, serial) =
+            outgoing::take_press(source, self.data_transfer_state.drag_press.take(), |id| {
+                let seat = self.seats.get(id)?;
+                Some((seat.data_device()?, &seat.drag_press))
+            })
+            .ok_or(NotSupportedError::new(
+                "Drag requires a live press or motion event on the source window",
+            ))?;
         let dnd_actions = action_mask
             .iter()
             .copied()
@@ -1273,16 +1283,6 @@ impl WingyState {
             ))?
             .lock()
             .unwrap();
-
-        let (data_device, serial) = outgoing::take_press(
-            source,
-            self.seats
-                .values()
-                .filter_map(|seat| Some((seat.data_device()?, &seat.drag_press))),
-        )
-        .ok_or(NotSupportedError::new(
-            "Drag requires a unique active pointer press on the source window",
-        ))?;
 
         data_source.start_drag(
             data_device,
