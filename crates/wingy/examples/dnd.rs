@@ -253,7 +253,7 @@ impl ApplicationHandler for Application {
             WindowEvent::OutgoingDragDropped { .. } => {
                 info!("{event:?}");
             }
-            WindowEvent::OutgoingDragCanceled { .. } => {
+            WindowEvent::OutgoingDragCanceled { .. } | WindowEvent::OutgoingDragFailed { .. } => {
                 info!("{event:?}");
             }
             WindowEvent::RedrawRequested => {

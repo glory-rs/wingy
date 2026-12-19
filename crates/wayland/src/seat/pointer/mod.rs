@@ -143,6 +143,7 @@ impl PointerHandler for WingyState {
                     pointer.wingy_data().data().inner.lock().unwrap().surface = Some(window_id);
                 }
                 PointerEventKind::Leave { .. } => {
+                    seat_state.drag_press.set(None);
                     window.pointer_left(Arc::downgrade(themed_pointer));
 
                     // Remove the active surface.
@@ -184,6 +185,9 @@ impl PointerHandler for WingyState {
                         // For Gnome (Mutter) and possible others only the Press event serial must
                         // be logged!
                         seat_state.latest_input_serial.set(Some(serial));
+                        seat_state.drag_press.set(Some((window_id, serial)));
+                    } else {
+                        seat_state.drag_press.set(None);
                     }
 
                     let button = wayland_button_to_wingy(button);

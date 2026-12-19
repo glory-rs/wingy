@@ -28,6 +28,37 @@ use crate::util::get_window_long;
 
 type EventHandler = Cell<Option<&'static mut (dyn ApplicationHandler + 'static)>>;
 
+fn drag_result(id: DataTransferId, hr: i32, effect: DropEffect) -> WindowEvent {
+    match hr {
+        DRAGDROP_S_DROP => WindowEvent::OutgoingDragDropped {
+            id,
+            action: drop_effect_to_dnd_action(effect),
+        },
+        DRAGDROP_S_CANCEL => WindowEvent::OutgoingDragCanceled { id },
+        code => WindowEvent::OutgoingDragFailed { id, code },
+    }
+}
+
+#[test]
+fn drag_results_always_identify_the_source() {
+    let id = DataTransferId::from_raw(12);
+    assert_eq!(
+        drag_result(id, -1, DROPEFFECT_MOVE),
+        WindowEvent::OutgoingDragFailed { id, code: -1 }
+    );
+    assert_eq!(
+        drag_result(id, DRAGDROP_S_CANCEL, DROPEFFECT_MOVE),
+        WindowEvent::OutgoingDragCanceled { id }
+    );
+    assert_eq!(
+        drag_result(id, DRAGDROP_S_DROP, DROPEFFECT_MOVE),
+        WindowEvent::OutgoingDragDropped {
+            id,
+            action: Some(wingy_core::event_loop::DndAction::Move)
+        }
+    );
+}
+
 pub(super) struct PendingDrag {
     pub(super) window_id: WindowId,
     pub(super) data_object: SourceDataObject,
@@ -189,28 +220,11 @@ impl EventLoopRunner {
             )
         };
 
-        if hr == DRAGDROP_S_DROP {
-            let action = drop_effect_to_dnd_action(effect_out);
+        self.send_event(Event::Window {
+            window_id,
+            event: drag_result(id, hr, effect_out),
+        });
 
-            self.send_event(Event::Window {
-                window_id,
-                event: WindowEvent::OutgoingDragDropped { id, action },
-            });
-        } else if hr == DRAGDROP_S_CANCEL {
-            self.send_event(Event::Window {
-                window_id,
-                event: WindowEvent::OutgoingDragCanceled { id },
-            });
-        } else {
-            tracing::error!("DoDragDrop failed: 0x{hr:08x}");
-            return;
-        }
-
-        // Both `DRAGDROP_S_DROP` and `DRAGDROP_S_CANCEL` are success codes for us - the app
-        // will hear about the outcome via the buffered `DragDropped`/`DragLeft` events
-        // (target-side translates `effect_out == DROPEFFECT_NONE` to `DragLeft`).
-        // Log the negotiated effect so cross-process drops, which have no target-side event
-        // in this process, leave a debuggable trace of what action the remote target performed.
         tracing::trace!(
             "DoDragDrop completed: hr=0x{hr:08x} effect_out={effect_out} (COPY={DROPEFFECT_COPY}, \
              MOVE={DROPEFFECT_MOVE}, LINK={DROPEFFECT_LINK})",

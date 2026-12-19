@@ -40,6 +40,9 @@ pub(crate) use crate::seat::text_input::ZwpTextInputV3Ext;
 
 #[derive(Debug, Default)]
 pub struct WingySeatState {
+    /// Unconsumed press on this seat, invalidated on release or focus loss.
+    pub(crate) drag_press: Cell<Option<(wingy_core::window::WindowId, u32)>>,
+
     /// The pointer bound on the seat.
     pointer: Option<Arc<ThemedPointer<WingyPointerData>>>,
 
@@ -260,6 +263,7 @@ impl SeatHandler for WingyState {
                 }
             }
             SeatCapability::Pointer => {
+                seat_state.drag_press.set(None);
                 if let Some(relative_pointer) = seat_state.relative_pointer.take() {
                     relative_pointer.destroy();
                 }
