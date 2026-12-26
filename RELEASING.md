@@ -1,6 +1,5 @@
 # Releasing Wingy
 
-Version 0.31.1 is the coordinated engine release for Glory and Sapid 0.6.1.
 Use the gated release workflow below. Library, example and benchmark locks stay
 local and ignored; generate and validate them without adding them to Git.
 
@@ -10,13 +9,13 @@ contain actual file contents, never link stubs such as `../LICENSE`. Preserve
 Git symlink and executable modes when renaming paths. A reversible archive check
 is available as `python scripts/release.py --check-package wingy-core`.
 
-`release.json` is the explicit dependency order and namespace allowlist. Wingy and its platform packages use 0.31.1. Support packages with independent versions retain their own versions.
+`release.json` is the explicit dependency order and namespace allowlist. Wingy and its platform packages use the version in `[workspace.package]` in the root `Cargo.toml`. Support packages with independent versions retain their own versions.
 
-1. Update source and the local Cargo.lock resolution, run CI and `python scripts/release.py`.
-2. Commit all changes and tag the exact clean commit as `wingy-v0.31.1`.
+1. Choose an unpublished version. Update the workspace version, exact internal dependencies, source, release notes and local Cargo.lock resolution. Run CI and `python scripts/release.py`.
+2. Commit the release changes and tag the exact clean commit with the `wingy-v<version>` tag printed by the script. Check that the tag does not already exist.
 3. Push the tag. Release reuses the full CI workflow before publishing dependency-first.
 4. `CARGO_REGISTRY_TOKEN` must allow publishing and creation of these crate names.
-5. Confirm registry versions and GitHub release artifacts before updating consumers.
+5. Confirm registry versions and GitHub release artifacts before updating consumers and the README dependency example.
 
 Namespaced tags preserve inherited upstream tags without moving their historical references.
 Already-published versions are never overwritten. Cross-target packages require the successful
