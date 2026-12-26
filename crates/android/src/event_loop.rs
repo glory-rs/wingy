@@ -657,6 +657,19 @@ impl EventLoop {
         }
     }
 
+    fn has_pending_work(&self) -> bool {
+        #[cfg(feature = "game-activity")]
+        if self.window_target.game_ime.lock().unwrap().has_pending() {
+            return true;
+        }
+        self.pending_redraw
+            || self
+                .window_target
+                .event_loop_proxy
+                .wake_up
+                .load(Ordering::Relaxed)
+    }
+
     fn poll_events_with_timeout<A: ApplicationHandler>(
         &mut self,
         mut timeout: Option<Duration>,
@@ -666,14 +679,7 @@ impl EventLoop {
 
         self.pending_redraw |= self.redraw_flag.get_and_reset();
 
-        timeout = if self.running
-            && (self.pending_redraw
-                || self
-                    .window_target
-                    .event_loop_proxy
-                    .wake_up
-                    .load(Ordering::Relaxed))
-        {
+        timeout = if self.running && self.has_pending_work() {
             // If we already have work to do then we don't want to block on the next poll
             Some(Duration::ZERO)
         } else {
@@ -699,18 +705,10 @@ impl EventLoop {
                     // re-checking for pending events (assuming they cover all
                     // valid reasons for a wake up).
                     //
-                    // For now, user_events and redraw_requests are the only reasons to expect
-                    // a wake up here so we can ignore the wake up if there are no events/requests.
-                    // We also ignore wake ups while suspended.
+                    // A late IME request can wake the looper without a redraw
+                    // or a user proxy event. Still ignore wakes while suspended.
                     self.pending_redraw |= self.redraw_flag.get_and_reset();
-                    if !self.running
-                        || (!self.pending_redraw
-                            && !self
-                                .window_target
-                                .event_loop_proxy
-                                .wake_up
-                                .load(Ordering::Relaxed))
-                    {
+                    if !self.running || !self.has_pending_work() {
                         return;
                     }
                 }
@@ -1121,8 +1119,17 @@ impl CoreWindow for Window {
     fn request_ime_update(&self, request: ImeRequest) -> Result<(), ImeRequestError> {
         #[cfg(feature = "game-activity")]
         {
-            let effect = self.game_ime.lock().unwrap().request(request)?;
+            let (effect, wake) = {
+                let mut ime = self.game_ime.lock().unwrap();
+                let pending = ime.has_pending();
+                let effect = ime.request(request)?;
+                (effect, !pending && ime.has_pending())
+            };
             effect.apply(&self.app);
+            if wake {
+                // Wake the looper without synthesizing a redraw or a proxy event.
+                self.redraw_requester.waker.wake();
+            }
             Ok(())
         }
         #[cfg(not(feature = "game-activity"))]

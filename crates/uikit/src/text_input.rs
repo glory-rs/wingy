@@ -165,6 +165,9 @@ impl TextInput {
             .map(|text| text.to_string())
     }
     pub(crate) fn clear(&self) {
+        // A subsequent session may omit hint_and_purpose entirely. Discard
+        // deferred traits and reset the backing store before it is reused.
+        self.pending_purpose.set(Some(ImePurpose::Normal));
         self.backing.unmarkText();
         self.backing.setText(Some(&NSString::new()));
         self.apply_pending_purpose();
