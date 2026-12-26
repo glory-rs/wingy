@@ -168,6 +168,9 @@ impl GameIme {
         }
         effect
     }
+    pub fn has_pending(&self) -> bool {
+        !self.pending.is_empty()
+    }
     pub fn drain(&mut self) -> Vec<Ime> {
         std::mem::take(&mut self.pending)
     }

@@ -137,34 +137,22 @@ impl TextInputModel {
             if self.composing {
                 return Err(());
             }
-            let common_start = self
-                .text
-                .chars()
-                .zip(state.text.chars())
-                .take_while(|(a, b)| a == b)
-                .map(|(ch, _)| ch.len_utf8())
-                .sum::<usize>();
-            let common_end = self.text[common_start..]
-                .chars()
-                .rev()
-                .zip(state.text[common_start..].chars().rev())
-                .take_while(|(a, b)| a == b)
-                .map(|(ch, _)| ch.len_utf8())
-                .sum::<usize>();
-            let old_end = self.text.len() - common_end;
-            let new_end = state.text.len() - common_end;
-            // Only deletion around the current selection is representable here.
-            if common_start != new_end
-                || common_start > low
-                || old_end < high
-                || selected.start != common_start
-                || selected.end != common_start
+            // Repeated characters can admit several equivalent diffs. The new
+            // collapsed caret identifies the start of the deleted byte range.
+            let start = selected.start;
+            let removed = self.text.len().checked_sub(state.text.len()).ok_or(())?;
+            let end = start + removed;
+            if !selected.is_empty()
+                || start > low
+                || end < high
+                || self.text.get(..start) != Some(&state.text[..start])
+                || self.text.get(end..) != Some(&state.text[start..])
             {
                 return Err(());
             }
             edits.push(Edit::Delete {
-                before: low - common_start,
-                after: old_end - high,
+                before: low - start,
+                after: end - high,
             });
             if low != high {
                 edits.push(Edit::Commit(String::new()));
@@ -233,6 +221,57 @@ mod tests {
             }]
         );
     }
+    #[test]
+    fn repeated_characters_use_the_reported_caret_for_deletions() {
+        for ch in ['a', '中', '😀'] {
+            let text = ch.to_string().repeat(3);
+            let shorter = ch.to_string().repeat(2);
+            let bytes = ch.len_utf8();
+            for pos in 0..3 {
+                for backward in [false, true] {
+                    let mut model = TextInputModel::default();
+                    let caret = (pos + usize::from(backward)) * bytes;
+                    model.set_context(&text, caret, caret);
+                    let next = state(&shorter, pos * ch.len_utf16(), None);
+                    let before = if backward { bytes } else { 0 };
+                    assert_eq!(
+                        model.receive(next.clone()).unwrap(),
+                        [Edit::Delete {
+                            before,
+                            after: bytes - before
+                        }]
+                    );
+                    assert!(model.receive(next).unwrap().is_empty());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn deletion_must_cover_the_selection_and_preserve_both_sides() {
+        let mut model = TextInputModel::default();
+        model.set_context("A中中中Z", 4, 7);
+        let original = model.native();
+        for invalid in [
+            state("A中Z", 0, None),
+            state("A中X", 1, None),
+            state("B中Z", 1, None),
+        ] {
+            assert!(model.receive(invalid).is_err());
+            assert_eq!(model.native(), original);
+        }
+        assert_eq!(
+            model.receive(state("A中Z", 1, None)).unwrap(),
+            [
+                Edit::Delete {
+                    before: 3,
+                    after: 0
+                },
+                Edit::Commit(String::new())
+            ]
+        );
+    }
+
     #[test]
     fn rejects_bad_surrogates_unowned_edits_and_oversized_context_without_mutation() {
         let mut model = TextInputModel::default();
