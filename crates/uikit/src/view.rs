@@ -361,23 +361,23 @@ define_class!(
     unsafe impl UITextInputTraits for WingyView {
         #[unsafe(method(isSecureTextEntry))]
         fn secure_text_entry(&self) -> bool {
-            self.native_text().isSecureTextEntry()
+            self.ivars().text_input.traits.get().secure
         }
         #[unsafe(method(keyboardType))]
         fn keyboard_type(&self) -> UIKeyboardType {
-            self.native_text().keyboardType()
+            self.ivars().text_input.traits.get().keyboard
         }
         #[unsafe(method(autocorrectionType))]
         fn autocorrection_type(&self) -> UITextAutocorrectionType {
-            self.native_text().autocorrectionType()
+            UITextAutocorrectionType::No
         }
         #[unsafe(method(spellCheckingType))]
         fn spell_checking_type(&self) -> UITextSpellCheckingType {
-            self.native_text().spellCheckingType()
+            UITextSpellCheckingType::No
         }
         #[unsafe(method(autocapitalizationType))]
         fn autocapitalization_type(&self) -> UITextAutocapitalizationType {
-            self.native_text().autocapitalizationType()
+            UITextAutocapitalizationType::None
         }
     }
 

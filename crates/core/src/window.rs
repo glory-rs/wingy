@@ -1721,7 +1721,9 @@ pub enum WindowLevel {
 ///
 /// ## Platform-specific
 ///
-/// - **iOS / Android / Web / Windows / X11 / macOS / Orbital:** Unsupported.
+/// - **iOS:** Password and PIN enable secure entry. PIN, number, phone, URL and email select the
+///   corresponding keyboard. Changes wait until composition ends.
+/// - **Android / Web / Windows / X11 / macOS / Orbital:** Unsupported.
 #[non_exhaustive]
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
