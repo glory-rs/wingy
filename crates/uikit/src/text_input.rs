@@ -8,16 +8,38 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSRange, NSString};
-use objc2_ui_kit::{
-    UIKeyboardType, UITextAutocapitalizationType, UITextAutocorrectionType, UITextInput,
-    UITextInputDelegate, UITextInputTraits, UITextSpellCheckingType, UITextView,
-};
+use objc2_ui_kit::{UIKeyboardType, UITextInput, UITextInputDelegate, UITextView};
 use wingy_core::event::Ime;
 use wingy_core::window::{ImePurpose, ImeRequestData};
 
 use crate::text_input_model::{byte_to_utf16, selected_bytes};
 
+// WingyView is the first responder. UITextView can forward these optional
+// trait selectors dynamically, which breaks objc2's debug signature checks.
+// Keep traits on the responder and use the hidden view only as a text store.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct InputTraits {
+    pub(crate) secure: bool,
+    pub(crate) keyboard: UIKeyboardType,
+}
+
+impl From<ImePurpose> for InputTraits {
+    fn from(purpose: ImePurpose) -> Self {
+        let secure = matches!(purpose, ImePurpose::Password | ImePurpose::Pin);
+        let keyboard = match purpose {
+            ImePurpose::Number => UIKeyboardType::NumbersAndPunctuation,
+            ImePurpose::Phone => UIKeyboardType::PhonePad,
+            ImePurpose::Url => UIKeyboardType::URL,
+            ImePurpose::Email => UIKeyboardType::EmailAddress,
+            ImePurpose::Pin => UIKeyboardType::NumberPad,
+            _ => UIKeyboardType::Default,
+        };
+        Self { secure, keyboard }
+    }
+}
+
 pub(crate) struct TextInput {
+    pub(crate) traits: Cell<InputTraits>,
     pub(crate) backing: Retained<UITextView>,
     pub(crate) enabled: Cell<bool>,
     pub(crate) delegate: RefCell<Option<Weak<ProtocolObject<dyn UITextInputDelegate>>>>,
@@ -26,12 +48,9 @@ pub(crate) struct TextInput {
 }
 impl TextInput {
     pub(crate) fn new(mtm: MainThreadMarker) -> Self {
-        let backing = UITextView::new(mtm);
-        backing.setAutocorrectionType(UITextAutocorrectionType::No);
-        backing.setSpellCheckingType(UITextSpellCheckingType::No);
-        backing.setAutocapitalizationType(UITextAutocapitalizationType::None);
         Self {
-            backing,
+            backing: UITextView::new(mtm),
+            traits: Cell::new(ImePurpose::Normal.into()),
             enabled: Cell::new(false),
             delegate: RefCell::new(None),
             pending_purpose: Cell::new(None),
@@ -120,24 +139,8 @@ impl TextInput {
         let Some(purpose) = self.pending_purpose.take() else {
             return false;
         };
-        let secure = matches!(purpose, ImePurpose::Password | ImePurpose::Pin);
-        let keyboard = match purpose {
-            ImePurpose::Number => UIKeyboardType::NumbersAndPunctuation,
-            ImePurpose::Phone => UIKeyboardType::PhonePad,
-            ImePurpose::Url => UIKeyboardType::URL,
-            ImePurpose::Email => UIKeyboardType::EmailAddress,
-            ImePurpose::Pin => UIKeyboardType::NumberPad,
-            _ => UIKeyboardType::Default,
-        };
-        let changed =
-            self.backing.isSecureTextEntry() != secure || self.backing.keyboardType() != keyboard;
-        if self.backing.isSecureTextEntry() != secure {
-            self.backing.setSecureTextEntry(secure);
-        }
-        if self.backing.keyboardType() != keyboard {
-            self.backing.setKeyboardType(keyboard);
-        }
-        changed
+        let traits = InputTraits::from(purpose);
+        self.traits.replace(traits) != traits
     }
     pub(crate) fn preedit(&self) -> Ime {
         let Some(marked) = self.backing.markedTextRange() else {
@@ -171,5 +174,29 @@ impl TextInput {
         self.backing.unmarkText();
         self.backing.setText(Some(&NSString::new()));
         self.apply_pending_purpose();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keyboard_and_secure_entry_follow_the_current_purpose() {
+        for (purpose, keyboard, secure) in [
+            (ImePurpose::Normal, UIKeyboardType::Default, false),
+            (ImePurpose::Password, UIKeyboardType::Default, true),
+            (ImePurpose::Pin, UIKeyboardType::NumberPad, true),
+            (ImePurpose::Phone, UIKeyboardType::PhonePad, false),
+            (
+                ImePurpose::Number,
+                UIKeyboardType::NumbersAndPunctuation,
+                false,
+            ),
+            (ImePurpose::Email, UIKeyboardType::EmailAddress, false),
+            (ImePurpose::Url, UIKeyboardType::URL, false),
+        ] {
+            assert_eq!(InputTraits::from(purpose), InputTraits { secure, keyboard });
+        }
     }
 }
