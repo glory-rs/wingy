@@ -15,7 +15,7 @@ original library are not represented as users of this renamed fork.
 
 ```toml
 [dependencies]
-wingy = "=0.32.0"
+wingy = "=0.32.1"
 ```
 
 Platform packages use the `wingy-*` namespace. The shared geometry package is `wingy-dpi`; applications can keep using the `wingy::dpi` re-export.
@@ -25,7 +25,7 @@ Platform packages use the `wingy-*` namespace. The shared geometry package is `w
 - `main` contains this project's maintained implementation, namespace and release tooling.
 - `upstream-main` mirrors the upstream default branch exactly. Its scheduled/manual sync never updates `main`.
 - Upstream changes are reviewed before integration into maintained `main`.
-- Release tags use `wingy-v<version>` (for example, `wingy-v0.32.0`), preserving inherited upstream tags.
+- Release tags use `wingy-v<version>` (for example, `wingy-v0.32.1`), preserving inherited upstream tags.
 
 See [UPSTREAM.md](UPSTREAM.md) for provenance and [RELEASING.md](RELEASING.md) for
 the explicit dependency order, checks and publication procedure. Supported platform
