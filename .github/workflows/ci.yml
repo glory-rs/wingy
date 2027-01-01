@@ -25,7 +25,11 @@ jobs:
           config: typos.toml
   windows:
     name: validate-windows
-    runs-on: windows-latest
+    runs-on: >-
+      ${{ github.ref == 'refs/heads/main' &&
+          (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+          vars.WINDOWS_AMD64_RUNNER ||
+          'windows-latest' }}
     timeout-minutes: 90
     env:
       CARGO_INCREMENTAL: '0'
@@ -113,7 +117,11 @@ jobs:
           xvfb-run -a cargo test --locked -p wingy-dpi -p wingy-core -p wingy-common -p wingy-wayland -p wingy --lib
   apple:
     name: validate-apple
-    runs-on: macos-26-intel
+    runs-on: >-
+      ${{ github.ref == 'refs/heads/main' &&
+          (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+          vars.MACOS_ARM64_RUNNER ||
+          'macos-26-intel' }}
     timeout-minutes: 60
     env:
       CARGO_INCREMENTAL: '0'
